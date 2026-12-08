@@ -95,7 +95,13 @@ func NewWithVerboseAndRunner(pluginPath string, verbose bool, runner ProcessRunn
 func (e *PluginExecutor) SetLogWriter(w io.Writer) {
 	e.logWriter = w
 	if r, ok := e.processRunner.(*RealProcessRunner); ok {
-		r.logWriter = w
+		// Successful JSON-stdio commands historically kept stderr quiet.
+		// Preserve that default while exposing their diagnostics in verbose mode.
+		if e.verbose {
+			r.logWriter = w
+		} else {
+			r.logWriter = nil
+		}
 	}
 }
 func (e *PluginExecutor) diagnostics() io.Writer {
