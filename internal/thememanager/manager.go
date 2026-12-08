@@ -28,6 +28,8 @@ type Manager interface {
 // with a different package name can declare the same TargetID independently.
 // A user-named template with no known target can report Paths alone.
 type ManagedTarget struct {
+	// Description describes a non-template integration, such as greeter sync.
+	Description  string
 	AdvisoryOnly bool
 	Hint         string
 	SourceID     string

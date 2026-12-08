@@ -315,7 +315,7 @@ esac
 	if err != nil {
 		t.Fatalf("expected all outputs to skip, got %v: %s", err, out)
 	}
-	for _, reason := range []string{"Disable Luciole in Noctalia Settings", "Disable Auto-Sync Greeter"} {
+	for _, reason := range []string{"Disable Luciole in Noctalia Settings", "Noctalia auto-syncs shell colours to the login screen and may request authorization", "Disable Auto-Sync Greeter"} {
 		if count := bytes.Count(out, []byte(reason)); count != 1 {
 			t.Errorf("expected one occurrence of %q, got %d: %s", reason, count, out)
 		}

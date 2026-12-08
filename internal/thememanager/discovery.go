@@ -31,7 +31,10 @@ func Discover(ctx context.Context, managers ...Manager) ([]Observation, error) {
 			var targets []ManagedTarget
 			targets, err = m.ListManaged(ctx)
 			for _, target := range targets {
-				reason := fmt.Sprintf("%s manages template %s", m.ID(), target.SourceID)
+				reason := target.Description
+				if reason == "" {
+					reason = fmt.Sprintf("%s manages template %s", m.ID(), target.SourceID)
+				}
 				if target.Hint != "" {
 					reason += ". " + target.Hint
 				}
@@ -137,7 +140,7 @@ func (Noctalia) ListManaged(ctx context.Context) ([]ManagedTarget, error) {
 	if err := noctaliaValue(ctx, "shell.greeter_sync.auto_sync", &greeter); err != nil {
 		errs = append(errs, err)
 	} else if greeter {
-		out = append(out, ManagedTarget{SourceID: "greeter auto-sync", TargetID: "noctalia-greeter", Hint: "Disable Auto-Sync Greeter in Noctalia Settings."})
+		out = append(out, ManagedTarget{SourceID: "greeter auto-sync", TargetID: "noctalia-greeter", Description: "Noctalia auto-syncs shell colours to the login screen and may request authorization", Hint: "Disable Auto-Sync Greeter in Noctalia Settings to stop automatic sync."})
 	}
 	return out, errors.Join(errs...)
 }
