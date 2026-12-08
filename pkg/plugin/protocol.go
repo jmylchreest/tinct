@@ -34,6 +34,7 @@ type PluginInfo struct {
 // via --plugin-info so README frontmatter can be diffed against
 // runtime reality by the tinct-check-readmes tool.
 type Metadata struct {
+	ThemeTargets     []string        `json:"theme_targets,omitempty"`
 	RequiredBinaries []string        `json:"required_binaries,omitempty"`
 	OptionalBinaries []string        `json:"optional_binaries,omitempty"`
 	DefaultOutputDir string          `json:"default_output_dir,omitempty"` // ~ stays unexpanded

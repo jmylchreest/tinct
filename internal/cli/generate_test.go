@@ -263,7 +263,7 @@ func TestGenerateReportsManagedOutput(t *testing.T) {
 	if os.Getenv(child) == "1" {
 		cmd := cli.NewRootCmd()
 		cmd.SetArgs([]string{"generate", "-i", "image", "-p", "../../testdata/abstract-swirls.jpg",
-			"-o", "luciole,noctalia-greeter", "--noctalia-greeter.output-dir", os.Getenv("HOME")})
+			"--skip-managed", "all", "-o", "luciole,noctalia-greeter", "--noctalia-greeter.output-dir", os.Getenv("HOME")})
 		if err := cmd.Execute(); err != nil {
 			t.Fatal(err)
 		}
@@ -312,7 +312,7 @@ esac
 	t.Setenv("TINCT_TEST_GREETER_AUTO_SYNC", "true")
 	cmd = exec.CommandContext(t.Context(), exe, "-test.run=^TestGenerateReportsManagedOutput$")
 	out, err = cmd.CombinedOutput()
-	if err == nil || !bytes.Contains(out, []byte("no output plugins succeeded")) {
+	if err != nil {
 		t.Fatalf("expected all outputs to skip, got %v: %s", err, out)
 	}
 	for _, reason := range []string{"Disable Luciole in Noctalia Settings", "Disable Auto-Sync Greeter"} {

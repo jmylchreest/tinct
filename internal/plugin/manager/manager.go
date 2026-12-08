@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	"image/color"
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/spf13/cobra"
@@ -262,6 +264,9 @@ func (m *Manager) RegisterExternalPlugin(name, pluginType, path, description str
 	switch pluginType {
 	case "output":
 		p := NewExternalOutputPlugin(name, description, path)
+		if pluginInfo.Metadata != nil {
+			p.themeMetadata = pluginInfo.Metadata
+		}
 		m.outputRegistry.Register(p)
 		return nil
 	case "input":
@@ -275,11 +280,12 @@ func (m *Manager) RegisterExternalPlugin(name, pluginType, path, description str
 
 // PluginInfo holds metadata returned by a plugin's --plugin-info command.
 type PluginInfo struct {
-	Name            string `json:"name"`
-	Type            string `json:"type"`
-	Version         string `json:"version"`
-	ProtocolVersion string `json:"protocol_version"`
-	Description     string `json:"description"`
+	Metadata        *plugin.Metadata `json:"metadata,omitempty"`
+	Name            string           `json:"name"`
+	Type            string           `json:"type"`
+	Version         string           `json:"version"`
+	ProtocolVersion string           `json:"protocol_version"`
+	Description     string           `json:"description"`
 }
 
 // queryPluginInfo queries a plugin for its metadata.
@@ -629,8 +635,50 @@ func (p *ExternalInputPlugin) Close() {
 
 // ExternalOutputPlugin wraps an external executable as an output plugin.
 type ExternalOutputPlugin struct {
+	themeMetadata *plugin.Metadata
 	externalPluginBase
 	alternatePalette *colour.CategorisedPalette
+}
+
+func (p *ExternalOutputPlugin) ThemeTargets() []string {
+	if p.themeMetadata == nil {
+		return nil
+	}
+	return p.themeMetadata.ThemeTargets
+}
+
+// PlannedThemeFiles resolves literal destinations advertised by external plugins before running them.
+func (p *ExternalOutputPlugin) PlannedThemeFiles() []string {
+	m := p.themeMetadata
+	if m == nil {
+		return nil
+	}
+	dir := m.DefaultOutputDir
+	if override, ok := p.args["output-dir"].(string); ok && override != "" {
+		dir = override
+	}
+	switch {
+	case strings.HasPrefix(dir, "~/.config/"):
+		dir = filepath.Join(paths.XDGConfigDir(), dir[len("~/.config/"):])
+	case strings.HasPrefix(dir, "~/.local/share/"):
+		dir = filepath.Join(paths.XDGDataDir(), dir[len("~/.local/share/"):])
+	case strings.HasPrefix(dir, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil
+		}
+		dir = filepath.Join(home, dir[2:])
+	}
+	if dir == "" {
+		return nil
+	}
+	var files []string
+	for _, name := range m.GeneratedFiles {
+		if filepath.IsLocal(name) {
+			files = append(files, filepath.Join(dir, name))
+		}
+	}
+	return files
 }
 
 // NewExternalOutputPlugin creates a new external output plugin wrapper.

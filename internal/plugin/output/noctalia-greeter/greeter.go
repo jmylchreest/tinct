@@ -3,15 +3,11 @@ package noctaliagreeter
 
 import (
 	"bytes"
-	"context"
 	"embed"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"text/template"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -92,17 +88,6 @@ func (p *Plugin) Validate() error {
 func (p *Plugin) DefaultOutputDir() string {
 	return pluginconfig.Resolve("noctalia-greeter", "output_dir", p.outputDir,
 		filepath.Join(paths.XDGConfigDir(), "tinct", "noctalia-greeter"))
-}
-
-// PreExecute defers to the running shell when it manages greeter appearance.
-func (p *Plugin) PreExecute(ctx context.Context) (skip bool, reason string, err error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	enabled, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", "shell.greeter_sync.auto_sync").Output()
-	if err == nil && strings.TrimSpace(string(enabled)) == "true" {
-		return true, "Noctalia Shell manages the login screen. Disable Auto-Sync Greeter in Noctalia Settings → Security → Noctalia Greeter to generate a standalone palette", nil
-	}
-	return false, "", nil
 }
 
 // Hooks detects the installed greeter, or allows an explicit export for another machine.

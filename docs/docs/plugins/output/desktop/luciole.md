@@ -27,7 +27,7 @@ Generate a palette for the standalone Luciole file manager.
 tinct generate -i image -p ~/Pictures/wallpaper.jpg -o luciole
 ```
 
-**Noctalia Settings → Templates → Luciole** controls who writes Luciole’s palette. Turn it **off** for `-o luciole`. Turn it **on** to follow the shell palette with `-o noctalia`. While the template is enabled, the standalone plugin skips the default destination but still allows exports to another directory.
+**Noctalia Settings → Templates → Luciole** enables shell updates to the live Luciole palette. Tinct reports the overlap and writes its palette by default. Use `--skip-managed luciole` to leave the live file to Noctalia. A separate export directory still works.
 
 In **Luciole Settings → Appearance → Color Scheme**, choose **Automatic** for the current palette or **Light** or **Dark** to pin a variant.
 

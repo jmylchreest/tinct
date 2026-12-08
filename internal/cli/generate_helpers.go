@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jmylchreest/tinct/internal/thememanager"
 	"image/color"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -418,6 +420,8 @@ type pluginExecution struct {
 	skip         bool
 	skipReason   string
 	skipReported bool
+	managedSkip  bool
+	observations []thememanager.Observation
 	writtenFiles []string
 }
 
@@ -425,8 +429,12 @@ type pluginExecution struct {
 func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []pluginExecution {
 	executions := make([]pluginExecution, 0, len(plugins))
 
+	observations, err := thememanager.Discover(ctx, thememanager.Noctalia{}, thememanager.Matugen{Config: generateMatugenConfig})
+	if err != nil && generateVerbose {
+		fmt.Fprintf(os.Stderr, "Theme manager discovery: %v\n", err)
+	}
 	for _, plugin := range plugins {
-		exec := pluginExecution{plugin: plugin}
+		exec := pluginExecution{plugin: plugin, observations: observations}
 
 		// Set verbose mode if plugin supports it.
 		if verbosePlugin, ok := plugin.(output.VerbosePlugin); ok {
@@ -444,6 +452,15 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 			continue
 		}
 
+		var planned []string
+		if p, ok := plugin.(interface{ PlannedThemeFiles() []string }); ok {
+			planned = p.PlannedThemeFiles()
+		}
+		if exec.checkManaged(planned) {
+			executions = append(executions, exec)
+			continue
+		}
+
 		// Run PreExecute hook if plugin implements it.
 		if shouldSkipFromPreHook(ctx, plugin, &exec) {
 			executions = append(executions, exec)
@@ -454,6 +471,32 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 	}
 
 	return executions
+}
+
+func (exec *pluginExecution) checkManaged(files []string) bool {
+	ids := []string{exec.plugin.Name()}
+	if p, ok := exec.plugin.(interface{ ThemeTargets() []string }); ok {
+		ids = append(ids, p.ThemeTargets()...)
+	}
+	remaining := exec.observations[:0:0]
+	for _, o := range exec.observations {
+		if !o.Matches(ids, exec.plugin.DefaultOutputDir(), files) {
+			remaining = append(remaining, o)
+			continue
+		}
+		if !o.AdvisoryOnly && (slices.Contains(generateSkipManaged, "all") || slices.Contains(generateSkipManaged, exec.plugin.Name())) {
+			exec.managedSkip = true
+			exec.recordPreflightSkip(o.Reason)
+			if !exec.skipReported {
+				fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", exec.plugin.Name(), o.Reason)
+				exec.skipReported = true
+			}
+			return true
+		}
+		fmt.Fprintf(os.Stderr, " %s: %s (continuing)\n", exec.plugin.Name(), o.Reason)
+	}
+	exec.observations = remaining
+	return false
 }
 
 // skipReasonIndent is the continuation indent for multi-line skip
@@ -590,6 +633,9 @@ func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *c
 		}
 	}
 
+	if _, external := plugin.(*manager.ExternalOutputPlugin); !external && exec.checkManaged(slices.Collect(maps.Keys(files))) {
+		return false
+	}
 	// Write files.
 	if !writePluginFiles(exec, plugin, files) {
 		return false
@@ -746,6 +792,9 @@ func printGenerationSummary(successCount int, executions []pluginExecution) erro
 		return nil
 	}
 
+	if len(executions) > 0 && !slices.ContainsFunc(executions, func(e pluginExecution) bool { return !e.managedSkip }) {
+		return nil
+	}
 	// Collect failure reasons to help user understand what went wrong
 	var failureReasons []string
 	for _, exec := range executions {
