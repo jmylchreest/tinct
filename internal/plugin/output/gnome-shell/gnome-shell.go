@@ -42,6 +42,7 @@ const (
 
 // Plugin implements the output.Plugin interface for GNOME Shell themes.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -172,7 +173,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) generateCSS(themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New(pluginName, templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, _, err := loader.Load("gnome-shell.css.tmpl")
@@ -262,14 +263,14 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 	}
 
 	if !gnomeShellRunning && p.verbose {
-		fmt.Fprintf(os.Stderr, "   Warning: gnome-shell is not currently running\n")
+		fmt.Fprintf(p.LogWriter(), "   Warning: gnome-shell is not currently running\n")
 	}
 
 	// Strategy 1: Try D-Bus theme reload
 	reloaded, dbusErr := p.reloadThemeViaDBus(ctx)
 	if dbusErr == nil && reloaded {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   GNOME Shell theme reloaded via D-Bus\n")
+			fmt.Fprintf(p.LogWriter(), "   GNOME Shell theme reloaded via D-Bus\n")
 		}
 
 		// Still set wallpaper if available (same logic as gsettings path below)
@@ -285,7 +286,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 			_ = cmd.Run() //nolint:errcheck // Best effort wallpaper setting
 
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   gsettings: wallpaper set: %s\n", execCtx.WallpaperPath)
+				fmt.Fprintf(p.LogWriter(), "   gsettings: wallpaper set: %s\n", execCtx.WallpaperPath)
 			}
 		}
 		return nil
@@ -293,7 +294,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 
 	// D-Bus failed, fall through to gsettings toggling
 	if p.verbose && dbusErr != nil {
-		fmt.Fprintf(os.Stderr, "   Note: D-Bus reload failed, using gsettings toggle: %v\n", dbusErr)
+		fmt.Fprintf(p.LogWriter(), "   Note: D-Bus reload failed, using gsettings toggle: %v\n", dbusErr)
 	}
 
 	// Strategy 2: Use gsettings theme toggling (fallback)
@@ -315,7 +316,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 		targetTheme = tinctThemeA
 		themeChanged = true
 		if currentTheme != "" && p.verbose {
-			fmt.Fprintf(os.Stderr, "   Previous GNOME Shell theme: %s\n", currentTheme)
+			fmt.Fprintf(p.LogWriter(), "   Previous GNOME Shell theme: %s\n", currentTheme)
 		}
 	} else {
 		// Already using tinct, toggle between a and b to reload CSS
@@ -325,7 +326,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 			targetTheme = tinctThemeA
 		}
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Toggling theme from %s to %s to reload CSS...\n", currentTheme, targetTheme)
+			fmt.Fprintf(p.LogWriter(), "   Toggling theme from %s to %s to reload CSS...\n", currentTheme, targetTheme)
 		}
 	}
 
@@ -338,9 +339,9 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 
 	if p.verbose {
 		if themeChanged {
-			fmt.Fprintf(os.Stderr, "   gsettings: GNOME Shell theme applied: %s\n", targetTheme)
+			fmt.Fprintf(p.LogWriter(), "   gsettings: GNOME Shell theme applied: %s\n", targetTheme)
 		} else {
-			fmt.Fprintf(os.Stderr, "   gsettings: GNOME Shell theme reloaded: %s\n", targetTheme)
+			fmt.Fprintf(p.LogWriter(), "   gsettings: GNOME Shell theme reloaded: %s\n", targetTheme)
 		}
 	}
 
@@ -366,7 +367,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 		// Only set wallpaper if it's different from current
 		if currentLightURI != wallpaperURI || currentDarkURI != wallpaperURI {
 			if currentLightURI != "" && currentLightURI != wallpaperURI && p.verbose {
-				fmt.Fprintf(os.Stderr, "   Previous wallpaper: %s\n", currentLightURI)
+				fmt.Fprintf(p.LogWriter(), "   Previous wallpaper: %s\n", currentLightURI)
 			}
 
 			// Set for light mode
@@ -389,10 +390,10 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 			_ = cmd.Run() //nolint:errcheck // Best effort, non-critical setting
 
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   gsettings: wallpaper set: %s\n", execCtx.WallpaperPath)
+				fmt.Fprintf(p.LogWriter(), "   gsettings: wallpaper set: %s\n", execCtx.WallpaperPath)
 			}
 		} else if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Wallpaper already set to: %s\n", execCtx.WallpaperPath)
+			fmt.Fprintf(p.LogWriter(), "   Wallpaper already set to: %s\n", execCtx.WallpaperPath)
 		}
 	}
 

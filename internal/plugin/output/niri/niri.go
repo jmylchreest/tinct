@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -40,6 +40,7 @@ func GetEmbeddedTemplates() embed.FS {
 
 // Plugin implements the output.Plugin interface for niri.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir    string
 	generateStub bool
 	stubPath     string
@@ -164,7 +165,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) render(templateName string, themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("niri", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, fromCustom, err := loader.Load(templateName)
@@ -173,7 +174,7 @@ func (p *Plugin) render(templateName string, themeData *colour.ThemeData) ([]byt
 	}
 
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for %s\n", templateName)
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for %s\n", templateName)
 	}
 
 	tmpl, err := template.New(templateName).Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

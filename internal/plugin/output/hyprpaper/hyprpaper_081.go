@@ -31,7 +31,7 @@ func (p *Plugin) restoreSourceConfig(writtenFiles []string) error {
 
 	// All conditions met - restore the backup.
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Restoring original config with source= includes (hyprpaper 0.8.1+ detected)\n")
+		fmt.Fprintf(p.LogWriter(), "   Restoring original config with source= includes (hyprpaper 0.8.1+ detected)\n")
 	}
 
 	// Remove the symlink.
@@ -50,7 +50,7 @@ func (p *Plugin) restoreSourceConfig(writtenFiles []string) error {
 	}
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Restored config: %s (from backup)\n", paths.hyprpaperConf)
+		fmt.Fprintf(p.LogWriter(), "   Restored config: %s (from backup)\n", paths.hyprpaperConf)
 	}
 
 	return nil
@@ -62,7 +62,7 @@ func (p *Plugin) shouldRestoreConfig(paths *configPaths) bool {
 	linkTarget, err := os.Readlink(paths.hyprpaperConf)
 	if err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   hyprpaper.conf is not a symlink, no restoration needed\n")
+			fmt.Fprintf(p.LogWriter(), "   hyprpaper.conf is not a symlink, no restoration needed\n")
 		}
 		return false
 	}
@@ -70,7 +70,7 @@ func (p *Plugin) shouldRestoreConfig(paths *configPaths) bool {
 	// Check if the symlink points to our tinct config.
 	if linkTarget != tinctConfigFilename && linkTarget != paths.tinctConfig {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   hyprpaper.conf symlink points to %s, not tinct config, skipping restoration\n", linkTarget)
+			fmt.Fprintf(p.LogWriter(), "   hyprpaper.conf symlink points to %s, not tinct config, skipping restoration\n", linkTarget)
 		}
 		return false
 	}
@@ -78,7 +78,7 @@ func (p *Plugin) shouldRestoreConfig(paths *configPaths) bool {
 	// Check if backup exists.
 	if _, err := os.Stat(paths.backup); os.IsNotExist(err) {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   No backup file found at %s, skipping restoration\n", paths.backup)
+			fmt.Fprintf(p.LogWriter(), "   No backup file found at %s, skipping restoration\n", paths.backup)
 		}
 		return false
 	}
@@ -86,7 +86,7 @@ func (p *Plugin) shouldRestoreConfig(paths *configPaths) bool {
 	// Check if backup contains source= line for tinct-hyprpaper.conf.
 	if !backupContainsTinctSource(paths.backup) {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Backup does not contain source= for tinct-hyprpaper.conf, skipping restoration\n")
+			fmt.Fprintf(p.LogWriter(), "   Backup does not contain source= for tinct-hyprpaper.conf, skipping restoration\n")
 		}
 		return false
 	}

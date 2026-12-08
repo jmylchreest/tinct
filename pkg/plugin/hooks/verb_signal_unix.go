@@ -15,11 +15,11 @@ import (
 // (SIGUSR1, SIGUSR2, SIGHUP, SIGTERM). Used by reload-on-signal apps
 // like kitty (SIGUSR1) and ghostty (SIGUSR2). On non-Unix platforms a
 // stub in verb_signal_other.go warns and returns.
-func runSignalVerb(args []string, pluginName string, verbose bool) {
-	prefix := linePrefix(pluginName)
+func runSignalVerb(args []string, hctx Context) {
+	prefix := hctx.logPrefix()
 	if len(args) < 2 {
-		if verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: signal verb requires [process_name, signal]\n", prefix)
+		if hctx.Verbose {
+			fmt.Fprintf(hctx.logOutput(), "%swarning: signal verb requires [process_name, signal]\n", prefix)
 		}
 		return
 	}
@@ -27,16 +27,16 @@ func runSignalVerb(args []string, pluginName string, verbose bool) {
 	procName, sigName := args[0], args[1]
 	sig := parseSignal(sigName)
 	if sig == nil {
-		if verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: unknown signal: %s\n", prefix, sigName)
+		if hctx.Verbose {
+			fmt.Fprintf(hctx.logOutput(), "%swarning: unknown signal: %s\n", prefix, sigName)
 		}
 		return
 	}
 
 	procs, err := ps.Processes()
 	if err != nil {
-		if verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: failed to list processes: %v\n", prefix, err)
+		if hctx.Verbose {
+			fmt.Fprintf(hctx.logOutput(), "%swarning: failed to list processes: %v\n", prefix, err)
 		}
 		return
 	}
@@ -55,8 +55,8 @@ func runSignalVerb(args []string, pluginName string, verbose bool) {
 		}
 	}
 
-	if verbose {
-		fmt.Fprintf(os.Stderr, "%ssent %s to %d %s instance(s)\n", prefix, sigName, sent, procName)
+	if hctx.Verbose {
+		fmt.Fprintf(hctx.logOutput(), "%ssent %s to %d %s instance(s)\n", prefix, sigName, sent, procName)
 	}
 }
 

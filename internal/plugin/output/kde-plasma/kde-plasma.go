@@ -6,7 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"os"
+
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -36,6 +36,7 @@ const (
 
 // Plugin implements the output.Plugin interface for KDE Plasma themes.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -204,7 +205,7 @@ func (p *Plugin) GenerateDualTheme(primaryTheme, alternateTheme *colour.ThemeDat
 	}
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Generated dual-theme with variants: %s1/2 and %s1/2\n", primaryBaseName, alternateBaseName)
+		fmt.Fprintf(p.LogWriter(), "   Generated dual-theme with variants: %s1/2 and %s1/2\n", primaryBaseName, alternateBaseName)
 	}
 
 	return files, nil
@@ -216,7 +217,7 @@ func (p *Plugin) GenerateDualTheme(primaryTheme, alternateTheme *colour.ThemeDat
 func (p *Plugin) generateColorSchemeVariant(themeData *colour.ThemeData, variant int) ([]byte, error) {
 	loader := tmplloader.New("kde-plasma", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, _, err := loader.Load("tinct.colors.tmpl")
@@ -284,7 +285,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 
 	if !hasDark && !hasLight {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: Could not determine theme name from generated files\n")
+			fmt.Fprintf(p.LogWriter(), "   Warning: Could not determine theme name from generated files\n")
 		}
 		return nil
 	}
@@ -292,14 +293,14 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 	// Check if plasma-apply-colorscheme is available
 	if _, err := exec.LookPath("plasma-apply-colorscheme"); err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: plasma-apply-colorscheme not found, theme not auto-applied\n")
+			fmt.Fprintf(p.LogWriter(), "   Warning: plasma-apply-colorscheme not found, theme not auto-applied\n")
 			switch {
 			case hasDark && hasLight:
-				fmt.Fprintf(os.Stderr, "   To apply manually: plasma-apply-colorscheme TinctDark1 (or TinctLight1)\n")
+				fmt.Fprintf(p.LogWriter(), "   To apply manually: plasma-apply-colorscheme TinctDark1 (or TinctLight1)\n")
 			case hasDark:
-				fmt.Fprintf(os.Stderr, "   To apply manually: plasma-apply-colorscheme TinctDark1\n")
+				fmt.Fprintf(p.LogWriter(), "   To apply manually: plasma-apply-colorscheme TinctDark1\n")
 			default:
-				fmt.Fprintf(os.Stderr, "   To apply manually: plasma-apply-colorscheme TinctLight1\n")
+				fmt.Fprintf(p.LogWriter(), "   To apply manually: plasma-apply-colorscheme TinctLight1\n")
 			}
 		}
 		return nil
@@ -319,7 +320,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 		default:
 			baseThemeName = themeDark
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   Could not detect system color preference, defaulting to TinctDark\n")
+				fmt.Fprintf(p.LogWriter(), "   Could not detect system color preference, defaulting to TinctDark\n")
 			}
 		}
 	case hasDark:
@@ -337,21 +338,21 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 	if err := cmd.Run(); err != nil {
 		// Don't fail, just warn
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: Failed to apply color scheme: %v\n", err)
-			fmt.Fprintf(os.Stderr, "   To apply manually: plasma-apply-colorscheme %s\n", themeNameToApply)
+			fmt.Fprintf(p.LogWriter(), "   Warning: Failed to apply color scheme: %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   To apply manually: plasma-apply-colorscheme %s\n", themeNameToApply)
 		}
 		return nil
 	}
 
-	fmt.Fprintf(os.Stderr, "   plasma-apply-colorscheme: Applied %s\n", themeNameToApply)
+	fmt.Fprintf(p.LogWriter(), "   plasma-apply-colorscheme: Applied %s\n", themeNameToApply)
 
 	// Trigger D-Bus reload to ensure KWin and Plasma Shell pick up the changes immediately
 	if dbus.IsAvailable() {
 		reloaded, err := kdedbus.ReloadTheme(ctx)
 		if reloaded && p.verbose {
-			fmt.Fprintf(os.Stderr, "   KDE Plasma theme reloaded via D-Bus (KWin + Plasma Shell)\n")
+			fmt.Fprintf(p.LogWriter(), "   KDE Plasma theme reloaded via D-Bus (KWin + Plasma Shell)\n")
 		} else if err != nil && p.verbose {
-			fmt.Fprintf(os.Stderr, "   Note: D-Bus reload failed (theme still applied via plasma-apply-colorscheme): %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   Note: D-Bus reload failed (theme still applied via plasma-apply-colorscheme): %v\n", err)
 		}
 	}
 
@@ -359,7 +360,7 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 	if execCtx.WallpaperPath != "" {
 		if err := p.applyWallpaper(ctx, execCtx.WallpaperPath); err != nil {
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   Warning: Failed to apply wallpaper: %v\n", err)
+				fmt.Fprintf(p.LogWriter(), "   Warning: Failed to apply wallpaper: %v\n", err)
 			}
 		}
 	}
@@ -372,8 +373,8 @@ func (p *Plugin) applyWallpaper(ctx context.Context, wallpaperPath string) error
 	// Check if plasma-apply-wallpaperimage is available
 	if _, err := exec.LookPath("plasma-apply-wallpaperimage"); err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: plasma-apply-wallpaperimage not found, wallpaper not auto-applied\n")
-			fmt.Fprintf(os.Stderr, "   To apply manually: plasma-apply-wallpaperimage %s\n", wallpaperPath)
+			fmt.Fprintf(p.LogWriter(), "   Warning: plasma-apply-wallpaperimage not found, wallpaper not auto-applied\n")
+			fmt.Fprintf(p.LogWriter(), "   To apply manually: plasma-apply-wallpaperimage %s\n", wallpaperPath)
 		}
 		return err
 	}
@@ -384,7 +385,7 @@ func (p *Plugin) applyWallpaper(ctx context.Context, wallpaperPath string) error
 		return fmt.Errorf("failed to execute plasma-apply-wallpaperimage: %w", err)
 	}
 
-	fmt.Fprintf(os.Stderr, "   plasma-apply-wallpaperimage: Applied %s\n", wallpaperPath)
+	fmt.Fprintf(p.LogWriter(), "   plasma-apply-wallpaperimage: Applied %s\n", wallpaperPath)
 	return nil
 }
 

@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -37,6 +37,7 @@ func GetEmbeddedTemplates() embed.FS {
 
 // Plugin implements the output.Plugin interface for Waybar.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir    string
 	generateStub bool
 	reloadConfig bool
@@ -149,7 +150,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New(pluginName, templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct-colours.css.tmpl")
 	if err != nil {
@@ -158,7 +159,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct-colours.css.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct-colours.css.tmpl\n")
 	}
 
 	tmpl, err := template.New("colors").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -179,7 +180,7 @@ func (p *Plugin) generateStubCSS(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New(pluginName, templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct.css.tmpl")
 	if err != nil {
@@ -188,7 +189,7 @@ func (p *Plugin) generateStubCSS(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct.css.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct.css.tmpl\n")
 	}
 
 	tmpl, err := template.New("stub").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

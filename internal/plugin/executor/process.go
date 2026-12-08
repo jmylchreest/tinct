@@ -1,10 +1,13 @@
 package executor
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os/exec"
+	"strings"
 
 	"github.com/jmylchreest/tinct/pkg/util/subprocess"
 )
@@ -17,13 +20,22 @@ type ProcessRunner interface {
 }
 
 // RealProcessRunner implements ProcessRunner using actual os/exec commands.
-type RealProcessRunner struct{}
+type RealProcessRunner struct{ logWriter io.Writer }
 
 // Run executes a real external process.
 func (r *RealProcessRunner) Run(ctx context.Context, path string, args []string, stdin io.Reader) (stdout, stderr []byte, err error) {
 	cmd := subprocess.CommandContext(ctx, path, args...) // #nosec G204 -- path is the plugin binary path from the lock file; exec.CommandContext does not invoke a shell so args cannot cause injection
 	cmd.Env = pluginEnv()
 	cmd.Stdin = stdin
+	if r.logWriter != nil {
+		var diagnostic bytes.Buffer
+		cmd.Stderr = &diagnostic
+		stdout, err = cmd.Output()
+		if diagnostic.Len() > 0 && err == nil {
+			fmt.Fprintln(r.logWriter, strings.TrimSuffix(diagnostic.String(), "\n"))
+		}
+		return stdout, diagnostic.Bytes(), err
+	}
 
 	stdout, err = cmd.Output()
 	if err != nil {

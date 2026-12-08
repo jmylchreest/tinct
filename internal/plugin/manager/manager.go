@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	"image/color"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -340,6 +341,7 @@ func (e *IncompatiblePluginError) Error() string {
 // call sequence, and Configure can push args in once, before the
 // pre-execute checks that need them.
 type externalPluginBase struct {
+	logWriter   io.Writer
 	name        string
 	description string
 	path        string
@@ -386,6 +388,7 @@ func (b *externalPluginBase) sessionContext(ctx context.Context, kind string) (*
 	if err != nil {
 		return nil, fmt.Errorf("failed to create plugin executor: %w", err)
 	}
+	pluginExec.SetLogWriter(b.logWriter)
 	b.execSession = pluginExec
 
 	if !b.configured {
@@ -646,6 +649,9 @@ func (p *ExternalOutputPlugin) ThemeTargets() []string {
 	}
 	return p.themeMetadata.ThemeTargets
 }
+
+// SetLogWriter routes external plugin diagnostics to the host.
+func (p *ExternalOutputPlugin) SetLogWriter(w io.Writer) { p.logWriter = w }
 
 // PlannedThemeFiles resolves literal destinations advertised by external plugins before running them.
 func (p *ExternalOutputPlugin) PlannedThemeFiles() []string {

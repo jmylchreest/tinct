@@ -4,6 +4,7 @@ package utils
 import (
 	"fmt"
 	"io"
+	"os"
 )
 
 // VerboseLogger implements a simple logger that writes to an io.Writer.
@@ -22,4 +23,15 @@ func NewVerboseLogger(out io.Writer) *VerboseLogger {
 // A newline is automatically appended to the format string.
 func (l *VerboseLogger) Printf(format string, v ...any) {
 	fmt.Fprintf(l.out, format+"\n", v...)
+}
+
+// DiagnosticOutput lets the host direct a plugin's messages to its own log rows.
+type DiagnosticOutput struct{ writer io.Writer }
+
+func (d *DiagnosticOutput) SetLogWriter(w io.Writer) { d.writer = w }
+func (d *DiagnosticOutput) LogWriter() io.Writer {
+	if d.writer != nil {
+		return d.writer
+	}
+	return os.Stderr
 }

@@ -3,6 +3,7 @@ package markdown
 
 import (
 	"fmt"
+	"github.com/jmylchreest/tinct/internal/plugin/output/shared/utils"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,6 +22,7 @@ import (
 
 // Plugin implements the output.Plugin interface for markdown theme export.
 type Plugin struct {
+	utils.DiagnosticOutput
 	name             string
 	outputDir        string
 	noEmbed          bool
@@ -136,7 +138,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 				thumb, err := themeformat.GenerateThumbnail(data, 800, 75)
 				if err != nil {
 					if p.verbose {
-						fmt.Fprintf(os.Stderr, "Warning: failed to generate thumbnail: %v\n", err)
+						fmt.Fprintf(p.LogWriter(), "Warning: failed to generate thumbnail: %v\n", err)
 					}
 				} else {
 					thumbnailData = thumb

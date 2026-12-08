@@ -6,7 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"os"
+
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -29,6 +29,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for tmux.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -148,7 +149,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) renderTemplate(name string, themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("tmux", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, _, err := loader.Load(name)
 	if err != nil {

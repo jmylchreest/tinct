@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -26,6 +26,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Luciole themes.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -115,7 +116,7 @@ func (p *Plugin) GenerateDualTheme(primary, alternate *colour.ThemeData) (map[st
 	}
 	loader := tmplloader.New("luciole", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	src, _, err := loader.Load("colors.toml.tmpl")
 	if err != nil {

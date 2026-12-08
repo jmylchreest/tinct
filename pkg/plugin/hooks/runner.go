@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,7 +31,7 @@ func RunPre(spec Spec, hctx Context) (skip bool, reason string, err error) {
 	if hctx.Verbose {
 		for _, bin := range spec.OptionalBinaries {
 			if !appdetect.IsPresentAny([]string{bin}, nil) {
-				fmt.Fprintf(os.Stderr, "%swarning: %s not found - some functionality may be limited\n", linePrefix(hctx.PluginName), bin)
+				fmt.Fprintf(hctx.logOutput(), "%swarning: %s not found - some functionality may be limited\n", hctx.logPrefix(), bin)
 			}
 		}
 	}
@@ -55,7 +56,7 @@ func RunPre(spec Spec, hctx Context) (skip bool, reason string, err error) {
 				return true, fmt.Sprintf("failed to create directory %s: %v", hctx.OutputDir, mkErr), nil
 			}
 			if hctx.Verbose {
-				fmt.Fprintf(os.Stderr, "%screated directory: %s\n", linePrefix(hctx.PluginName), hctx.OutputDir)
+				fmt.Fprintf(hctx.logOutput(), "%screated directory: %s\n", hctx.logPrefix(), hctx.OutputDir)
 			}
 		}
 	}
@@ -213,20 +214,20 @@ func RunPost(ctx context.Context, spec Spec, hctx Context) error {
 	}
 
 	if len(spec.MakeExecutable) > 0 {
-		applyMakeExecutable(spec.MakeExecutable, hctx.WrittenFiles, hctx.PluginName, hctx.Verbose)
+		applyMakeExecutable(spec.MakeExecutable, hctx.WrittenFiles, hctx)
 	}
 
 	if spec.ReloadFn != nil {
 		if err := spec.ReloadFn(ctx); err != nil && hctx.Verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: reload failed: %v\n", linePrefix(hctx.PluginName), err)
+			fmt.Fprintf(hctx.logOutput(), "%swarning: reload failed: %v\n", hctx.logPrefix(), err)
 		}
 	} else if spec.Reload != nil {
-		runReloadVerb(ctx, *spec.Reload, hctx.PluginName, hctx.Verbose)
+		runReloadVerb(ctx, *spec.Reload, hctx)
 	}
 
 	if spec.SupportsWallpaper && spec.Wallpaper != nil && hctx.WallpaperPath != "" {
 		if err := spec.Wallpaper(ctx, hctx.WallpaperPath); err != nil && hctx.Verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: wallpaper apply failed: %v\n", linePrefix(hctx.PluginName), err)
+			fmt.Fprintf(hctx.logOutput(), "%swarning: wallpaper apply failed: %v\n", hctx.logPrefix(), err)
 		}
 	}
 
@@ -237,14 +238,14 @@ func RunPost(ctx context.Context, spec Spec, hctx Context) error {
 	return nil
 }
 
-func applyMakeExecutable(names, written []string, pluginName string, verbose bool) {
+func applyMakeExecutable(names, written []string, hctx Context) {
 	for _, name := range names {
 		for _, f := range written {
 			if filepath.Base(f) != name {
 				continue
 			}
-			if err := os.Chmod(f, 0o755); err != nil && verbose {
-				fmt.Fprintf(os.Stderr, "%swarning: failed to chmod %s: %v\n", linePrefix(pluginName), f, err)
+			if err := os.Chmod(f, 0o755); err != nil && hctx.Verbose {
+				fmt.Fprintf(hctx.logOutput(), "%swarning: failed to chmod %s: %v\n", hctx.logPrefix(), f, err)
 			}
 		}
 	}
@@ -273,8 +274,8 @@ func printInstructions(spec Spec, hctx Context) {
 	// rather than repeating "<plugin>: " on every row. TrimLeft keeps
 	// older single-line Instructions — which embed their own leading
 	// indent — from being double-indented.
-	prefix := linePrefix(hctx.PluginName)
-	fmt.Fprintln(os.Stderr, prefix+Indent(strings.TrimLeft(msg, " \t"), instructionIndent))
+	prefix := hctx.logPrefix()
+	fmt.Fprintln(hctx.logOutput(), prefix+Indent(strings.TrimLeft(msg, " \t"), instructionIndent))
 }
 
 // renderTemplate runs the Instructions string through text/template with a
@@ -295,4 +296,17 @@ func renderTemplate(s string, hctx Context) string {
 		return s
 	}
 	return buf.String()
+}
+
+func (hctx Context) logOutput() io.Writer {
+	if hctx.LogWriter != nil {
+		return hctx.LogWriter
+	}
+	return os.Stderr
+}
+func (hctx Context) logPrefix() string {
+	if hctx.LogWriter != nil {
+		return ""
+	}
+	return linePrefix(hctx.PluginName)
 }

@@ -417,6 +417,7 @@ func selectOutputPlugins() ([]output.Plugin, error) {
 
 // pluginExecution tracks the execution state of an output plugin.
 type pluginExecution struct {
+	logWriter    io.Writer
 	nameWidth    int
 	plugin       output.Plugin
 	skip         bool
@@ -442,6 +443,10 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 	for _, plugin := range plugins {
 		exec := pluginExecution{plugin: plugin, observations: observations, nameWidth: width}
 
+		exec.logWriter = &pluginLogWriter{out: os.Stderr, prefix: exec.rowPrefix("Log")}
+		if p, ok := plugin.(interface{ SetLogWriter(io.Writer) }); ok {
+			p.SetLogWriter(exec.logWriter)
+		}
 		// Set verbose mode if plugin supports it.
 		if verbosePlugin, ok := plugin.(output.VerbosePlugin); ok {
 			verbosePlugin.SetVerbose(generateVerbose)
@@ -502,9 +507,13 @@ func (exec *pluginExecution) checkManaged(files []string) bool {
 	return false
 }
 
+func (exec *pluginExecution) rowPrefix(status string) string {
+	return fmt.Sprintf("  %-11s  %-*s  ", status, exec.nameWidth, exec.plugin.Name())
+}
+
 // report aligns host-rendered plugin results and continuation lines.
 func (exec *pluginExecution) report(w io.Writer, status, detail string) {
-	prefix := fmt.Sprintf("  %-11s  %-*s  ", status, exec.nameWidth, exec.plugin.Name())
+	prefix := exec.rowPrefix(status)
 	fmt.Fprintln(w, prefix+hooks.Indent(detail, strings.Repeat(" ", len([]rune(prefix)))))
 }
 
@@ -525,6 +534,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 	if provider, ok := plugin.(hooks.Provider); ok {
 		spec := provider.Hooks()
 		hctx := hooks.Context{
+			LogWriter:  exec.logWriter,
 			PluginName: plugin.Name(),
 			Verbose:    generateVerbose,
 			OutputDir:  plugin.DefaultOutputDir(),
@@ -768,6 +778,7 @@ func runPostExecutionHooks(ctx context.Context, executions []pluginExecution, wa
 		if provider, ok := plugin.(hooks.Provider); ok {
 			spec := provider.Hooks()
 			hctx := hooks.Context{
+				LogWriter:     exec.logWriter,
 				PluginName:    plugin.Name(),
 				DryRun:        execContext.DryRun,
 				Verbose:       execContext.Verbose,

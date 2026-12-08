@@ -28,6 +28,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Qt6 themes via qt6ct.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -136,7 +137,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) generateColorScheme(themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("qt6", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, _, err := loader.Load("tinct.conf.tmpl")
@@ -168,9 +169,9 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 	// Try to trigger live Qt theme reload via KDE D-Bus (if on KDE Plasma)
 	reloaded, err := kdedbus.ReloadTheme(ctx)
 	if err != nil && p.verbose {
-		fmt.Fprintf(os.Stderr, "   Note: D-Bus theme reload failed: %v\n", err)
+		fmt.Fprintf(p.LogWriter(), "   Note: D-Bus theme reload failed: %v\n", err)
 	} else if reloaded && p.verbose {
-		fmt.Fprintf(os.Stderr, "   Qt6 theme reload triggered via D-Bus (KDE Plasma running apps should update)\n")
+		fmt.Fprintf(p.LogWriter(), "   Qt6 theme reload triggered via D-Bus (KDE Plasma running apps should update)\n")
 	}
 
 	home, err := os.UserHomeDir()
@@ -190,24 +191,24 @@ func (p *Plugin) PostExecute(ctx context.Context, execCtx output.ExecutionContex
 	}
 
 	if !alreadyConfigured {
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
-		fmt.Fprintf(os.Stderr, "  Qt6 Theme Configuration Required\n")
-		fmt.Fprintf(os.Stderr, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "To apply the tinct color scheme to Qt6 applications:\n")
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "1. Ensure QT_QPA_PLATFORMTHEME is set:\n")
-		fmt.Fprintf(os.Stderr, "   export QT_QPA_PLATFORMTHEME=qt6ct\n")
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "2. Run qt6ct and select the 'tinct' color scheme:\n")
-		fmt.Fprintf(os.Stderr, "   qt6ct\n")
-		fmt.Fprintf(os.Stderr, "   → Appearance → Color scheme → Custom → tinct\n")
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "Changes will apply to Qt6 applications after restart.\n")
-		fmt.Fprintf(os.Stderr, "\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+		fmt.Fprintf(p.LogWriter(), "  Qt6 Theme Configuration Required\n")
+		fmt.Fprintf(p.LogWriter(), "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "To apply the tinct color scheme to Qt6 applications:\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "1. Ensure QT_QPA_PLATFORMTHEME is set:\n")
+		fmt.Fprintf(p.LogWriter(), "   export QT_QPA_PLATFORMTHEME=qt6ct\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "2. Run qt6ct and select the 'tinct' color scheme:\n")
+		fmt.Fprintf(p.LogWriter(), "   qt6ct\n")
+		fmt.Fprintf(p.LogWriter(), "   → Appearance → Color scheme → Custom → tinct\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "Changes will apply to Qt6 applications after restart.\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
 	} else if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Qt6 color scheme: OK (tinct.conf configured)\n")
+		fmt.Fprintf(p.LogWriter(), "   Qt6 color scheme: OK (tinct.conf configured)\n")
 	}
 
 	return nil

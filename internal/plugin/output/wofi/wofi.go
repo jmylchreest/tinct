@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -32,6 +32,7 @@ func GetEmbeddedTemplates() embed.FS {
 
 // Plugin implements the output.Plugin interface for Wofi.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -125,7 +126,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New("wofi", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct-colors")
 	if err != nil {
@@ -133,7 +134,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 	}
 
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct-colors\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct-colors\n")
 	}
 
 	tmpl, err := template.New("colors").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -153,7 +154,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 func (p *Plugin) generateStyle(themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("wofi", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("style.css.tmpl")
 	if err != nil {
@@ -161,7 +162,7 @@ func (p *Plugin) generateStyle(themeData *colour.ThemeData) ([]byte, error) {
 	}
 
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for style.css.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for style.css.tmpl\n")
 	}
 
 	tmpl, err := template.New("style").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

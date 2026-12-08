@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -26,6 +26,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for rofi.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	themeName string
 	verbose   bool
@@ -122,7 +123,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) renderTemplate(name string, themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("rofi", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, _, err := loader.Load(name)
 	if err != nil {

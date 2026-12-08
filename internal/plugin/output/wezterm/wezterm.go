@@ -27,6 +27,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for WezTerm.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	themeName string
 	verbose   bool
@@ -114,7 +115,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 
 	loader := tmplloader.New("wezterm", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, _, err := loader.Load("tinct.toml.tmpl")
 	if err != nil {

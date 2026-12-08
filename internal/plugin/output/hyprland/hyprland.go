@@ -6,7 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -46,6 +46,7 @@ func GetEmbeddedTemplates() embed.FS {
 
 // Plugin implements the output.Plugin interface for Hyprland.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir    string
 	generateStub bool
 	stubPath     string
@@ -223,7 +224,7 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override and versioned template support.
 	loader := tmplloader.New("hyprland", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	// Enable versioned template selection based on installed Hyprland version.
@@ -231,10 +232,10 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	if targetVersion != "" {
 		loader.WithTargetVersion(targetVersion)
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Detected Hyprland version: %s\n", targetVersion)
+			fmt.Fprintf(p.LogWriter(), "   Detected Hyprland version: %s\n", targetVersion)
 		}
 	} else if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Could not detect Hyprland version, using default templates\n")
+		fmt.Fprintf(p.LogWriter(), "   Could not detect Hyprland version, using default templates\n")
 	}
 
 	tmplContent, fromCustom, err := loader.Load("tinct-colours.conf.tmpl")
@@ -244,7 +245,7 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct-colours.conf.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct-colours.conf.tmpl\n")
 	}
 
 	tmpl, err := template.New("theme").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -265,7 +266,7 @@ func (p *Plugin) generateStubConfig(themeData *colour.ThemeData) ([]byte, error)
 	// Load template with custom override and versioned template support.
 	loader := tmplloader.New("hyprland", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	// Enable versioned template selection based on installed Hyprland version.
@@ -281,7 +282,7 @@ func (p *Plugin) generateStubConfig(themeData *colour.ThemeData) ([]byte, error)
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct.conf.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct.conf.tmpl\n")
 	}
 
 	tmpl, err := template.New("example").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
