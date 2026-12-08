@@ -472,11 +472,14 @@ func TestReleasedPalettePluginDestinations(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	tray := t.TempDir()
+	t.Setenv("TINCT_PLUGIN_KEYLIGHTD_TRAY_OUTPUT_DIR", tray)
 	awob := t.TempDir()
 	ptyxis := t.TempDir()
 	t.Setenv("TINCT_PLUGIN_AWOB_OUTPUT_DIR", awob)
 	t.Setenv("TINCT_PLUGIN_PTYXIS_OUTPUT_DIR", ptyxis)
 	for _, tc := range []struct{ name, documented, actual, file string }{
+		{"keylightd-tray", "~/.config/keylightd/keylightd-tray", tray, "tinct-colours.css"},
 		{"awob", "~/.config/awob/themes", awob, "_palettes/tinct.kdl"},
 		{"ptyxis", "~/.local/share/org.gnome.Ptyxis/palettes", ptyxis, "tinct.palette"},
 		{"spicetify", "~/.config/spicetify/Themes/tinct", filepath.Join(home, ".config", "spicetify", "Themes", "tinct"), "color.ini"},

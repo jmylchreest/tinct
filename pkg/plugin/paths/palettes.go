@@ -86,3 +86,8 @@ func OutputDirArg(args map[string]any) (string, error) {
 	}
 	return filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(dir, "~"), "/")), nil
 }
+
+// KeylightdTrayDir is the CSS destination used by keylightd-tray.
+func KeylightdTrayDir() string {
+	return config.Resolve("keylightd-tray", "output_dir", "", filepath.Join(XDGConfigDir(), "keylightd", "keylightd-tray"))
+}

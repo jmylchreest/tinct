@@ -687,16 +687,15 @@ func (p *ExternalOutputPlugin) legacyEditor(m *plugin.Metadata) bool {
 
 func (p *ExternalOutputPlugin) plannedThemeDirs(m *plugin.Metadata) []string {
 	// Released editor plugins auto-detect all installations and do not implement Configure.
-	if m.ResolvedOutputDir == "" && len(m.ResolvedOutputDirs) == 0 {
-		// These released binaries resolve their own destinations and predate Configure.
-		switch {
-		case p.name == "awob" && m.DefaultOutputDir == "~/.config/awob/themes":
-			return []string{paths.AwobThemesDir("")}
-		case p.name == "ptyxis" && m.DefaultOutputDir == "~/.local/share/org.gnome.Ptyxis/palettes":
-			return resolvedDirs(paths.PtyxisPaletteDir(""))
-		case p.name == "spicetify" && m.DefaultOutputDir == "~/.config/spicetify/Themes/tinct":
-			return resolvedDirs(paths.SpicetifyThemeDir(""))
+	// The tray has no output-dir CLI flag. Even generic plugin args cannot relocate its files.
+	if p.name == "keylightd-tray" && m.DefaultOutputDir == "~/.config/keylightd/keylightd-tray" && len(m.ResolvedOutputDirs) == 0 {
+		if m.ResolvedOutputDir != "" {
+			return []string{m.ResolvedOutputDir}
 		}
+		return []string{paths.KeylightdTrayDir()}
+	}
+	if dirs := p.legacyPaletteDirs(m); dirs != nil {
+		return dirs
 	}
 	if p.legacyEditor(m) {
 		dirs, err := paths.EditorThemeDirs(p.name, true)
@@ -709,6 +708,21 @@ func (p *ExternalOutputPlugin) plannedThemeDirs(m *plugin.Metadata) []string {
 		return m.ResolvedOutputDirs
 	}
 	return []string{p.plannedThemeDir(m)}
+}
+
+func (p *ExternalOutputPlugin) legacyPaletteDirs(m *plugin.Metadata) []string {
+	if m.ResolvedOutputDir == "" && len(m.ResolvedOutputDirs) == 0 {
+		// These released binaries resolve their own destinations and predate Configure.
+		switch {
+		case p.name == "awob" && m.DefaultOutputDir == "~/.config/awob/themes":
+			return []string{paths.AwobThemesDir("")}
+		case p.name == "ptyxis" && m.DefaultOutputDir == "~/.local/share/org.gnome.Ptyxis/palettes":
+			return resolvedDirs(paths.PtyxisPaletteDir(""))
+		case p.name == "spicetify" && m.DefaultOutputDir == "~/.config/spicetify/Themes/tinct":
+			return resolvedDirs(paths.SpicetifyThemeDir(""))
+		}
+	}
+	return nil
 }
 
 func resolvedDirs(dir string, err error) []string {

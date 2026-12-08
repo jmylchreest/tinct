@@ -63,6 +63,9 @@ jobs:
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
 
+      - name: Measure output plugin coverage through the CLI
+        run: go test -race -coverpkg=./internal/cli,./internal/plugin/output/... -coverprofile=coverage-output.out ./internal/cli -run '^TestOutputDiagnosticsPreserveGeneratedFiles$'
+
       - name: Run benchmarks
         run: go test -bench=. -benchmem ./...
 

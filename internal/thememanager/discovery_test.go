@@ -60,3 +60,44 @@ esac
 		}
 	}
 }
+
+func TestDiscoverMatugenDestinations(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	config := filepath.Join(t.TempDir(), "config.toml")
+	m := Matugen{Config: config}
+	if _, err := Discover(t.Context(), m); err == nil {
+		t.Fatal("missing explicit config should report an error")
+	}
+	contents := `
+[templates.editor]
+output_path=["./relative.css","~/user.css"]
+[templates.single]
+output_path="/absolute.css"
+[templates.disabled]
+enabled=false
+output_path="unused.css"
+[templates.empty]
+input_path="input.css"
+`
+	if err := os.WriteFile(config, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	found, err := Discover(t.Context(), m)
+	if err != nil || len(found) != 3 {
+		t.Fatalf("found %v, error %v", found, err)
+	}
+	for i, path := range []string{filepath.Join(filepath.Dir(config), "relative.css"), filepath.Join(home, "user.css"), "/absolute.css"} {
+		if !found[i].Matches(nil, filepath.Dir(path), []string{filepath.Base(path)}) {
+			t.Errorf("missing match for %s", path)
+		}
+	}
+	for _, bad := range []string{"17", `["valid",17]`} {
+		if err := os.WriteFile(config, []byte("[templates.invalid]\noutput_path="+bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Discover(t.Context(), m); err == nil {
+			t.Errorf("accepted invalid path %s", bad)
+		}
+	}
+}

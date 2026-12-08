@@ -569,3 +569,22 @@ func TestPlugin_Generate_ComponentColors(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataTracksOutputOverride(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TINCT_PLUGIN_KEYLIGHTD_TRAY_OUTPUT_DIR", dir)
+	p := &Plugin{}
+	m := p.GetMetadata().Metadata
+	if m.ResolvedOutputDir != dir {
+		t.Fatalf("resolved directory %q", m.ResolvedOutputDir)
+	}
+	files, err := p.Generate(t.Context(), tinctplugin.PaletteData{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range m.GeneratedFiles {
+		if _, ok := files[filepath.Join(dir, name)]; !ok {
+			t.Fatalf("missing planned CSS file %s", name)
+		}
+	}
+}
