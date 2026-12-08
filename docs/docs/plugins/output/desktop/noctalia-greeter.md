@@ -27,6 +27,8 @@ Generate a declarative appearance for Noctalia Greeter, including all 16 require
 tinct generate -i image -p ~/Pictures/wallpaper.jpg -o noctalia-greeter
 ```
 
+**Noctalia Settings → Lock Screen → Greeter → Auto-Sync Greeter** controls whether the shell copies its appearance to the login screen. Turn it **off** for `-o noctalia-greeter`. While it is **on**, the standalone plugin skips generation and the shell may request authorization when it syncs. **Sync App Color Scheme** is a separate preference and can stay enabled.
+
 Tinct stages `tinct-greeter.toml` under `$XDG_CONFIG_HOME/tinct/noctalia-greeter` (normally `~/.config/tinct/noctalia-greeter`). Merge its appearance keys and palette into the greeter's declarative `/var/lib/noctalia-greeter/greeter.toml` using your existing deployment process. Preserve any other appearance keys and tables. The greeter reads the resulting Synced scheme at login. A deployed declarative palette takes precedence over synced colours. Remove that palette if you later switch to shell-managed sync. [Upstream configuration](https://docs.noctalia.dev/greeter/configuration/)
 
-Use `--noctalia-greeter.output-dir DIR` to stage elsewhere, including on a machine without the greeter installed. When the running shell reports Auto-Sync Greeter enabled, Tinct skips generation. Disable it in **Noctalia Settings → Security → Noctalia Greeter** to generate the standalone palette. With the shell offline the output works independently.
+Use `--noctalia-greeter.output-dir DIR` to stage elsewhere, including on a machine without the greeter installed. With the shell offline the output works independently.
