@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -480,7 +481,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 			return true
 		}
 		if skip {
-			if generateVerbose {
+			if generateVerbose || slices.Contains(generateOutputs, plugin.Name()) {
 				fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", plugin.Name(), hooks.Indent(reason, skipReasonIndent))
 			}
 			exec.skip = true
@@ -506,7 +507,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 	}
 
 	if skip {
-		if generateVerbose {
+		if generateVerbose || slices.Contains(generateOutputs, plugin.Name()) {
 			fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", plugin.Name(), hooks.Indent(reason, skipReasonIndent))
 		}
 		exec.skip = true

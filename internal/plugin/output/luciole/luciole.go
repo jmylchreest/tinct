@@ -108,9 +108,21 @@ func (p *Plugin) Hooks() hooks.Spec {
 	}
 }
 
+// sameDirectory also recognises the default destination before it is created.
+func sameDirectory(a, b string) bool {
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	if errA == nil && errB == nil && absA == absB {
+		return true
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
 // PreExecute leaves the live palette to Noctalia when its built-in template is active.
 func (p *Plugin) PreExecute(ctx context.Context) (skip bool, reason string, err error) {
-	if filepath.Clean(p.DefaultOutputDir()) != filepath.Join(paths.XDGConfigDir(), "luciole") {
+	if !sameDirectory(p.DefaultOutputDir(), filepath.Join(paths.XDGConfigDir(), "luciole")) {
 		return false, "", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)

@@ -8,6 +8,7 @@ package cli_test
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -253,4 +254,58 @@ func TestGenerateCommand(t *testing.T) { //nolint:gocognit // comprehensive test
 			}
 		}
 	})
+}
+
+// Run Cobra in a fresh process so flag state and the captured CLI streams
+// are isolated from the other command tests.
+func TestGenerateReportsManagedOutput(t *testing.T) {
+	const child = "TINCT_TEST_MANAGED_OUTPUT"
+	if os.Getenv(child) == "1" {
+		cmd := cli.NewRootCmd()
+		cmd.SetArgs([]string{"generate", "-i", "image", "-p", "../../testdata/abstract-swirls.jpg",
+			"-o", "luciole,noctalia-greeter", "--noctalia-greeter.output-dir", os.Getenv("HOME")})
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("XDG_STATE_HOME", home)
+	t.Setenv("PATH", home)
+	t.Setenv(child, "1")
+	liveDir := filepath.Join(home, "luciole")
+	if err := os.Mkdir(liveDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(liveDir, "config.toml"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+case "$3" in
+    theme.templates.enable_builtin_templates) echo true ;;
+    theme.templates.builtin_ids) echo '["luciole"]' ;;
+    shell.greeter_sync.auto_sync) echo false ;;
+    *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(home, "noctalia"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestGenerateReportsManagedOutput$")
+	out, err := cmd.CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("Disable Luciole in Noctalia Settings")) {
+		t.Fatalf("generate returned %v, output: %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(home, "tinct-greeter.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(liveDir, "colors.toml")); !os.IsNotExist(err) {
+		t.Fatalf("expected managed palette to be skipped, stat returned %v", err)
+	}
 }
