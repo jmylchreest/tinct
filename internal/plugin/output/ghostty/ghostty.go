@@ -38,6 +38,7 @@ func GetEmbeddedTemplates() embed.FS {
 
 // Plugin implements the output.Plugin interface for Ghostty.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	reload    bool
 	verbose   bool
@@ -158,7 +159,7 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New(pluginName, templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct.tmpl")
 	if err != nil {
@@ -166,7 +167,7 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	}
 
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct.tmpl\n")
 	}
 
 	tmpl, err := template.New("theme").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

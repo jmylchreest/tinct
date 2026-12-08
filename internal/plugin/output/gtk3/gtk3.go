@@ -28,6 +28,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for GTK3 themes.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -126,7 +127,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) generateCSS(themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("gtk3", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, _, err := loader.Load("tinct-gtk3.css.tmpl")
@@ -188,46 +189,46 @@ func (p *Plugin) PostExecute(_ context.Context, execCtx output.ExecutionContext,
 	needsConfig := !alreadyConfigured || !usesAdwGtk3
 
 	if needsConfig {
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
-		fmt.Fprintf(os.Stderr, "  GTK3 Theme Configuration Required\n")
-		fmt.Fprintf(os.Stderr, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
-		fmt.Fprintf(os.Stderr, "\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+		fmt.Fprintf(p.LogWriter(), "  GTK3 Theme Configuration Required\n")
+		fmt.Fprintf(p.LogWriter(), "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
 
 		if !alreadyConfigured {
-			fmt.Fprintf(os.Stderr, "Add this line to %s:\n", gtkCSSPath)
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "    @import url(\"tinct-gtk3.css\");\n")
-			fmt.Fprintf(os.Stderr, "\n")
+			fmt.Fprintf(p.LogWriter(), "Add this line to %s:\n", gtkCSSPath)
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "    @import url(\"tinct-gtk3.css\");\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
 		}
 
 		if !usesAdwGtk3 {
 			if currentTheme != "" && p.verbose {
-				fmt.Fprintf(os.Stderr, "   Current GTK3 theme: %s\n", currentTheme)
+				fmt.Fprintf(p.LogWriter(), "   Current GTK3 theme: %s\n", currentTheme)
 			}
-			fmt.Fprintf(os.Stderr, "For tinct colors to apply, install and use the adw-gtk-theme:\n")
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "    # Arch/CachyOS:\n")
-			fmt.Fprintf(os.Stderr, "    sudo pacman -S adw-gtk-theme\n")
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "    # Other distros may use: adw-gtk3\n")
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "Then set in %s:\n", settingsIniPath)
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "    gtk-theme-name=adw-gtk3-dark\n")
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "The adw-gtk-theme is required to respect tinct color definitions.\n")
+			fmt.Fprintf(p.LogWriter(), "For tinct colors to apply, install and use the adw-gtk-theme:\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "    # Arch/CachyOS:\n")
+			fmt.Fprintf(p.LogWriter(), "    sudo pacman -S adw-gtk-theme\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "    # Other distros may use: adw-gtk3\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "Then set in %s:\n", settingsIniPath)
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "    gtk-theme-name=adw-gtk3-dark\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "The adw-gtk-theme is required to respect tinct color definitions.\n")
 		} else if p.verbose {
-			fmt.Fprintf(os.Stderr, "   GTK3 theme correctly set to: %s\n", currentTheme)
+			fmt.Fprintf(p.LogWriter(), "   GTK3 theme correctly set to: %s\n", currentTheme)
 		}
 
 		if needsConfig {
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "Changes will apply to newly opened GTK3 applications.\n")
-			fmt.Fprintf(os.Stderr, "\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "Changes will apply to newly opened GTK3 applications.\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
 		}
 	} else if p.verbose {
-		fmt.Fprintf(os.Stderr, "   GTK3 theme configuration: OK\n")
+		fmt.Fprintf(p.LogWriter(), "   GTK3 theme configuration: OK\n")
 	}
 
 	return nil

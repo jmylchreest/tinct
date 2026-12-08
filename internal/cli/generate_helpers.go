@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/color"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +18,7 @@ import (
 	"github.com/jmylchreest/tinct/internal/plugin/input"
 	"github.com/jmylchreest/tinct/internal/plugin/manager"
 	"github.com/jmylchreest/tinct/internal/plugin/output"
+	"github.com/jmylchreest/tinct/internal/thememanager"
 	"github.com/jmylchreest/tinct/pkg/plugin/hooks"
 )
 
@@ -382,8 +385,8 @@ func selectOutputPlugins() ([]output.Plugin, error) {
 		// Run all registered plugins.
 		allPlugins := sharedPluginManager.AllOutputPlugins()
 		plugins := make([]output.Plugin, 0, len(allPlugins))
-		for _, plugin := range allPlugins {
-			plugins = append(plugins, plugin)
+		for _, name := range slices.Sorted(maps.Keys(allPlugins)) {
+			plugins = append(plugins, allPlugins[name])
 		}
 		if len(plugins) == 0 {
 			return nil, fmt.Errorf("no output plugins available")
@@ -414,20 +417,36 @@ func selectOutputPlugins() ([]output.Plugin, error) {
 
 // pluginExecution tracks the execution state of an output plugin.
 type pluginExecution struct {
+	logWriter    io.Writer
+	nameWidth    int
 	plugin       output.Plugin
 	skip         bool
 	skipReason   string
 	skipReported bool
+	managedSkip  bool
+	observations []thememanager.Observation
 	writtenFiles []string
 }
 
 // preparePluginExecutions validates plugins and runs pre-execute hooks.
-func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []pluginExecution {
+func preparePluginExecutions(ctx context.Context, plugins []output.Plugin, alternatePalette *colour.CategorisedPalette) []pluginExecution {
 	executions := make([]pluginExecution, 0, len(plugins))
 
+	observations, err := thememanager.Discover(ctx, thememanager.Noctalia{}, thememanager.Matugen{Config: generateMatugenConfig})
+	if err != nil && generateVerbose {
+		fmt.Fprintf(os.Stderr, "Theme manager discovery: %v\n", err)
+	}
+	width := 0
+	for _, p := range plugins {
+		width = max(width, len([]rune(p.Name())))
+	}
 	for _, plugin := range plugins {
-		exec := pluginExecution{plugin: plugin}
+		exec := pluginExecution{plugin: plugin, observations: observations, nameWidth: width}
 
+		exec.logWriter = &pluginLogWriter{out: os.Stderr, prefix: exec.rowPrefix("Log")}
+		if p, ok := plugin.(interface{ SetLogWriter(io.Writer) }); ok {
+			p.SetLogWriter(exec.logWriter)
+		}
 		// Set verbose mode if plugin supports it.
 		if verbosePlugin, ok := plugin.(output.VerbosePlugin); ok {
 			verbosePlugin.SetVerbose(generateVerbose)
@@ -436,10 +455,22 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 		// Validate plugin.
 		if err := plugin.Validate(); err != nil {
 			if generateVerbose {
-				fmt.Fprintf(os.Stderr, " Skipping %s: %v\n", plugin.Name(), err)
+				exec.report(os.Stderr, "Skipped", err.Error())
 			}
 			exec.skip = true
 			exec.skipReason = fmt.Sprintf("validation failed: %v", err)
+			executions = append(executions, exec)
+			continue
+		}
+
+		if ext, ok := plugin.(*manager.ExternalOutputPlugin); ok {
+			ext.SetAlternatePalette(alternatePalette)
+		}
+		var planned []string
+		if p, ok := plugin.(interface{ PlannedThemeFiles() []string }); ok {
+			planned = p.PlannedThemeFiles()
+		}
+		if exec.checkManaged(planned) {
 			executions = append(executions, exec)
 			continue
 		}
@@ -456,17 +487,44 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 	return executions
 }
 
-// skipReasonIndent is the continuation indent for multi-line skip
-// reasons. Plugins can return install hints spanning several lines; the
-// runner's Indent helper re-aligns everything after the first line to
-// this column so a 30-plugin run stays scannable.
-const skipReasonIndent = "   "
+func (exec *pluginExecution) checkManaged(files []string) bool {
+	ids := []string{exec.plugin.Name()}
+	if p, ok := exec.plugin.(interface{ ThemeTargets() []string }); ok {
+		ids = append(ids, p.ThemeTargets()...)
+	}
+	remaining := exec.observations[:0:0]
+	for _, o := range exec.observations {
+		if !o.Matches(ids, exec.plugin.DefaultOutputDir(), files) {
+			remaining = append(remaining, o)
+			continue
+		}
+		if !o.AdvisoryOnly && (slices.Contains(generateSkipManaged, "all") || slices.Contains(generateSkipManaged, exec.plugin.Name())) {
+			exec.managedSkip = true
+			exec.recordPreflightSkip(o.Reason)
+
+			return true
+		}
+		exec.report(os.Stderr, "Continuing", o.Reason)
+	}
+	exec.observations = remaining
+	return false
+}
+
+func (exec *pluginExecution) rowPrefix(status string) string {
+	return fmt.Sprintf("  %-11s  %-*s  ", status, exec.nameWidth, exec.plugin.Name())
+}
+
+// report aligns host-rendered plugin results and continuation lines.
+func (exec *pluginExecution) report(w io.Writer, status, detail string) {
+	prefix := exec.rowPrefix(status)
+	fmt.Fprintln(w, prefix+hooks.Indent(detail, strings.Repeat(" ", len([]rune(prefix)))))
+}
 
 func (exec *pluginExecution) recordPreflightSkip(reason string) {
 	exec.skip = true
 	exec.skipReason = reason
-	if generateVerbose || slices.Contains(generateOutputs, exec.plugin.Name()) {
-		fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", exec.plugin.Name(), hooks.Indent(reason, skipReasonIndent))
+	if exec.managedSkip || generateVerbose || slices.Contains(generateOutputs, exec.plugin.Name()) {
+		exec.report(os.Stderr, "Skipped", reason)
 		exec.skipReported = true
 	}
 }
@@ -479,13 +537,14 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 	if provider, ok := plugin.(hooks.Provider); ok {
 		spec := provider.Hooks()
 		hctx := hooks.Context{
+			LogWriter:  exec.logWriter,
 			PluginName: plugin.Name(),
 			Verbose:    generateVerbose,
 			OutputDir:  plugin.DefaultOutputDir(),
 		}
 		skip, reason, err := hooks.RunPre(spec, hctx)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, " %s pre-execution check failed: %v\n", plugin.Name(), err)
+			exec.report(os.Stderr, "Failed", fmt.Sprintf("Pre-execution check: %v", err))
 			exec.skip = true
 			exec.skipReason = fmt.Sprintf("pre-hook error: %v", err)
 			return true
@@ -506,7 +565,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 	cancel()
 
 	if err != nil {
-		fmt.Fprintf(os.Stderr, " %s pre-execution check failed: %v\n", plugin.Name(), err)
+		exec.report(os.Stderr, "Failed", fmt.Sprintf("Pre-execution check: %v", err))
 		exec.skip = true
 		exec.skipReason = fmt.Sprintf("pre-hook error: %v", err)
 		return true
@@ -564,7 +623,7 @@ func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *c
 
 		files, err = dualThemePlugin.GenerateDualTheme(primaryThemeData, alternateThemeData)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, " %s failed (dual-theme): %v\n", plugin.Name(), err)
+			exec.report(os.Stderr, "Failed", fmt.Sprintf("Dual-theme generation: %v", err))
 			exec.skip = true
 			exec.skipReason = fmt.Sprintf("dual-theme generation failed: %v", err)
 			return false
@@ -573,23 +632,19 @@ func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *c
 		// Standard single-theme generation
 		themeData := colour.NewThemeData(palette, wallpaperPath, wallpaperRawPath, "")
 
-		// If this is an external plugin and we have an alternate palette, set it
-		if alternatePalette != nil {
-			if extPlugin, ok := plugin.(*manager.ExternalOutputPlugin); ok {
-				extPlugin.SetAlternatePalette(alternatePalette)
-			}
-		}
-
 		// Generate files.
 		files, err = plugin.Generate(themeData)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, " %s failed: %v\n", plugin.Name(), err)
+			exec.report(os.Stderr, "Failed", err.Error())
 			exec.skip = true
 			exec.skipReason = fmt.Sprintf("generation failed: %v", err)
 			return false
 		}
 	}
 
+	if _, external := plugin.(*manager.ExternalOutputPlugin); !external && exec.checkManaged(slices.Collect(maps.Keys(files))) {
+		return false
+	}
 	// Write files.
 	if !writePluginFiles(exec, plugin, files) {
 		return false
@@ -607,7 +662,8 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 	outputDir := plugin.DefaultOutputDir()
 	exec.writtenFiles = make([]string, 0, len(files))
 
-	for filename, content := range files {
+	for _, filename := range slices.Sorted(maps.Keys(files)) {
+		content := files[filename]
 		// Resolve the output path.
 		// Internal plugins return relative paths (joined with outputDir).
 		// External plugins (outputDir=="") return absolute paths they manage themselves.
@@ -622,9 +678,9 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 		// Track it in the manifest but don't re-write it.
 		if content == nil { //nolint:nestif
 			if generateDryRun {
-				fmt.Printf("   Plugin wrote: %s\n", fullPath)
+				exec.report(os.Stdout, "Plugin file", fullPath)
 			} else {
-				fmt.Printf("   %s (plugin-managed)\n", fullPath)
+				exec.report(os.Stdout, "Plugin file", fullPath)
 				exec.writtenFiles = append(exec.writtenFiles, fullPath)
 
 				// Record file in manifest for tracking (read content from disk for hashing).
@@ -647,7 +703,7 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 		}
 
 		if generateDryRun { //nolint:nestif
-			fmt.Printf("   Would write: %s (%d bytes)\n", fullPath, len(content))
+			exec.report(os.Stdout, "Would write", fmt.Sprintf("%s (%d bytes)", fullPath, len(content)))
 		} else {
 			// Check for untracked file protection.
 			if generateManifestManager != nil && !generateForce {
@@ -667,7 +723,7 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 				exec.skipReason = fmt.Sprintf("write failed: %v", err)
 				return false
 			}
-			fmt.Printf("   %s (%d bytes)\n", fullPath, len(content))
+			exec.report(os.Stdout, "Wrote", fmt.Sprintf("%s (%d bytes)", fullPath, len(content)))
 			exec.writtenFiles = append(exec.writtenFiles, fullPath)
 
 			// Record file in manifest for tracking.
@@ -718,6 +774,7 @@ func runPostExecutionHooks(ctx context.Context, executions []pluginExecution, wa
 		if provider, ok := plugin.(hooks.Provider); ok {
 			spec := provider.Hooks()
 			hctx := hooks.Context{
+				LogWriter:     exec.logWriter,
 				PluginName:    plugin.Name(),
 				DryRun:        execContext.DryRun,
 				Verbose:       execContext.Verbose,
@@ -746,6 +803,9 @@ func printGenerationSummary(successCount int, executions []pluginExecution) erro
 		return nil
 	}
 
+	if len(executions) > 0 && !slices.ContainsFunc(executions, func(e pluginExecution) bool { return !e.managedSkip }) {
+		return nil
+	}
 	// Collect failure reasons to help user understand what went wrong
 	var failureReasons []string
 	for _, exec := range executions {

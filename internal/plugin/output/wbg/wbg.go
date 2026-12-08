@@ -6,7 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"os"
+
 	"os/exec"
 	"path/filepath"
 	"text/template"
@@ -28,6 +28,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for wbg.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -115,7 +116,7 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New("wbg", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, fromCustom, err := loader.Load("tinct-wbg.sh.tmpl")
@@ -125,7 +126,7 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct-wbg.sh.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct-wbg.sh.tmpl\n")
 	}
 
 	tmpl, err := template.New("config").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -175,7 +176,7 @@ func (p *Plugin) setWallpaper(ctx context.Context, wallpaperPath string) error {
 	wbgPath, err := exec.LookPath("wbg")
 	if err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Skipping wallpaper application (wbg not found)\n")
+			fmt.Fprintf(p.LogWriter(), "   Skipping wallpaper application (wbg not found)\n")
 		}
 		return nil
 	}
@@ -186,7 +187,7 @@ func (p *Plugin) setWallpaper(ctx context.Context, wallpaperPath string) error {
 	_ = killCmd.Run() //nolint:errcheck // Explicitly ignore - wbg may not be running
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Running: wbg %s\n", absPath)
+		fmt.Fprintf(p.LogWriter(), "   Running: wbg %s\n", absPath)
 	}
 
 	// Start wbg in the background as a detached process.
@@ -204,12 +205,12 @@ func (p *Plugin) setWallpaper(ctx context.Context, wallpaperPath string) error {
 	// Release the process so it continues running after we exit.
 	if err := cmd.Process.Release(); err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: failed to release wbg process: %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   Warning: failed to release wbg process: %v\n", err)
 		}
 	}
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Set wallpaper using wbg: %s\n", absPath)
+		fmt.Fprintf(p.LogWriter(), "   Set wallpaper using wbg: %s\n", absPath)
 	}
 
 	return nil

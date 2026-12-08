@@ -3,17 +3,11 @@ package luciole
 
 import (
 	"bytes"
-	"context"
 	"embed"
-	"encoding/json"
 	"fmt"
-	"os"
-	"os/exec"
+
 	"path/filepath"
-	"slices"
-	"strings"
 	"text/template"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -32,6 +26,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Luciole themes.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -96,6 +91,9 @@ func (p *Plugin) DefaultOutputDir() string {
 		filepath.Join(paths.XDGConfigDir(), "luciole"))
 }
 
+// PlannedThemeFiles lists the palette relative to the configured output directory.
+func (*Plugin) PlannedThemeFiles() []string { return []string{"colors.toml"} }
+
 // Hooks detects Luciole by its executable or configuration before writing a palette.
 func (p *Plugin) Hooks() hooks.Spec {
 	config := filepath.Join(paths.XDGConfigDir(), "luciole", "config.toml")
@@ -108,37 +106,6 @@ func (p *Plugin) Hooks() hooks.Spec {
 	}
 }
 
-// sameDirectory also recognises the default destination before it is created.
-func sameDirectory(a, b string) bool {
-	absA, errA := filepath.Abs(a)
-	absB, errB := filepath.Abs(b)
-	if errA == nil && errB == nil && absA == absB {
-		return true
-	}
-	infoA, errA := os.Stat(a)
-	infoB, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
-}
-
-// PreExecute leaves the live palette to Noctalia when its built-in template is active.
-func (p *Plugin) PreExecute(ctx context.Context) (skip bool, reason string, err error) {
-	if !sameDirectory(p.DefaultOutputDir(), filepath.Join(paths.XDGConfigDir(), "luciole")) {
-		return false, "", nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	enabled, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", "theme.templates.enable_builtin_templates").Output()
-	if err != nil || strings.TrimSpace(string(enabled)) != "true" {
-		return false, "", nil
-	}
-	ids, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", "theme.templates.builtin_ids").Output()
-	var templates []string
-	if err == nil && json.Unmarshal(ids, &templates) == nil && slices.Contains(templates, "luciole") {
-		return true, "Noctalia Shell manages colors.toml through its Luciole template. Disable Luciole in Noctalia Settings → Templates to let Tinct write this palette", nil
-	}
-	return false, "", nil
-}
-
 func (p *Plugin) Generate(theme *colour.ThemeData) (map[string][]byte, error) {
 	return p.GenerateDualTheme(theme, nil)
 }
@@ -149,7 +116,7 @@ func (p *Plugin) GenerateDualTheme(primary, alternate *colour.ThemeData) (map[st
 	}
 	loader := tmplloader.New("luciole", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	src, _, err := loader.Load("colors.toml.tmpl")
 	if err != nil {

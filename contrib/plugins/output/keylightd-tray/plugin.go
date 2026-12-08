@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	tinctplugin "github.com/jmylchreest/tinct/pkg/plugin"
-	"github.com/jmylchreest/tinct/pkg/plugin/config"
+
 	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 )
 
@@ -21,12 +21,9 @@ type Plugin struct {
 
 // getConfigDir returns the path to the keylightd-tray config directory.
 //
-// Resolution order: --keylightd-tray.output-dir flag (currently
-// unsupported) → TINCT_PLUGIN_KEYLIGHTD_TRAY_OUTPUT_DIR → platform XDG
-// config dir + keylightd/keylightd-tray.
+// The tray accepts an environment override for its configuration directory.
 func getConfigDir() string {
-	fallback := filepath.Join(paths.XDGConfigDir(), "keylightd", "keylightd-tray")
-	return config.Resolve("keylightd-tray", "output_dir", "", fallback)
+	return paths.KeylightdTrayDir()
 }
 
 // getTinctColoursPath returns the path to the tinct-colours.css file.
@@ -258,9 +255,10 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 		Metadata: &tinctplugin.Metadata{
 			// keylightd-tray detection is by config-directory presence,
 			// not by a binary on PATH; no required_binaries to declare.
-			DefaultOutputDir: "~/.config/keylightd/keylightd-tray",
-			GeneratedFiles:   []string{"tinct-colours.css", "tinct-custom.css"},
-			Pattern:          "two-file",
+			ResolvedOutputDir: getConfigDir(),
+			DefaultOutputDir:  "~/.config/keylightd/keylightd-tray",
+			GeneratedFiles:    []string{"tinct-colours.css", "tinct-custom.css"},
+			Pattern:           "two-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				// keylightd-tray watches custom.css and reloads
 				// automatically when the imported tinct-custom.css

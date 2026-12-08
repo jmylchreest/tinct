@@ -6,7 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"os"
+
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -30,6 +30,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Konsole terminal.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -268,7 +269,7 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New("konsole", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct.colorscheme.tmpl")
 	if err != nil {
@@ -277,7 +278,7 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct.colorscheme.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct.colorscheme.tmpl\n")
 	}
 
 	tmpl, err := template.New("theme").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -309,15 +310,15 @@ func (p *Plugin) PostExecute(ctx context.Context, _ output.ExecutionContext, gen
 		applied, err := applyColorSchemeToAllSessions(ctx, schemeName)
 		if err == nil && applied > 0 {
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "\n")
-				fmt.Fprintf(os.Stderr, "   Konsole color scheme applied to %d session(s) via D-Bus: %s\n", applied, schemeName)
-				fmt.Fprintf(os.Stderr, "\n")
+				fmt.Fprintf(p.LogWriter(), "\n")
+				fmt.Fprintf(p.LogWriter(), "   Konsole color scheme applied to %d session(s) via D-Bus: %s\n", applied, schemeName)
+				fmt.Fprintf(p.LogWriter(), "\n")
 			}
 			return nil
 		}
 		// D-Bus failed, fall through to konsoleprofile
 		if p.verbose && err != nil {
-			fmt.Fprintf(os.Stderr, "   D-Bus update failed: %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   D-Bus update failed: %v\n", err)
 		}
 	}
 
@@ -326,17 +327,17 @@ func (p *Plugin) PostExecute(ctx context.Context, _ output.ExecutionContext, gen
 	if err := cmd.Run(); err != nil {
 		// konsoleprofile only works when running inside Konsole
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "   Konsole color scheme generated: %s\n", schemeName)
-			fmt.Fprintf(os.Stderr, "\n")
-			fmt.Fprintf(os.Stderr, "   The theme will apply automatically to new Konsole windows.\n")
-			fmt.Fprintf(os.Stderr, "   To apply to the current session, run: konsoleprofile colors=%s\n", schemeName)
-			fmt.Fprintf(os.Stderr, "\n")
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "   Konsole color scheme generated: %s\n", schemeName)
+			fmt.Fprintf(p.LogWriter(), "\n")
+			fmt.Fprintf(p.LogWriter(), "   The theme will apply automatically to new Konsole windows.\n")
+			fmt.Fprintf(p.LogWriter(), "   To apply to the current session, run: konsoleprofile colors=%s\n", schemeName)
+			fmt.Fprintf(p.LogWriter(), "\n")
 		}
 	} else if p.verbose {
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "   Konsole color scheme applied to current session: %s\n", schemeName)
-		fmt.Fprintf(os.Stderr, "\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "   Konsole color scheme applied to current session: %s\n", schemeName)
+		fmt.Fprintf(p.LogWriter(), "\n")
 	}
 
 	return nil

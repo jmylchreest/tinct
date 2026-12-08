@@ -4,7 +4,7 @@ package neovim
 import (
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 
 	"github.com/spf13/cobra"
@@ -23,6 +23,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Neovim.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	themeName string
 	verbose   bool
@@ -164,12 +165,12 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 // generateTheme creates the theme configuration file.
 func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	themeData.ThemeName = p.themeName
-	out, fromCustom, err := utils.RenderTemplate("neovim", "theme.lua.tmpl", templates, themeData, p.verbose)
+	out, fromCustom, err := utils.RenderTemplate("neovim", "theme.lua.tmpl", templates, themeData, p.verbose, p.LogWriter())
 	if err != nil {
 		return nil, err
 	}
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for theme.lua.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for theme.lua.tmpl\n")
 	}
 	return out, nil
 }
@@ -177,12 +178,12 @@ func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 // generateLualineTheme creates a standalone lualine theme file.
 func (p *Plugin) generateLualineTheme(themeData *colour.ThemeData) ([]byte, error) {
 	themeData.ThemeName = p.themeName
-	out, fromCustom, err := utils.RenderTemplate("neovim", "lualine_theme.lua.tmpl", templates, themeData, p.verbose)
+	out, fromCustom, err := utils.RenderTemplate("neovim", "lualine_theme.lua.tmpl", templates, themeData, p.verbose, p.LogWriter())
 	if err != nil {
 		return nil, err
 	}
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for lualine_theme.lua.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for lualine_theme.lua.tmpl\n")
 	}
 	return out, nil
 }

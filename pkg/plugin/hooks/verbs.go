@@ -3,7 +3,6 @@ package hooks
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/jmylchreest/tinct/pkg/util/subprocess"
 )
@@ -14,28 +13,28 @@ import (
 //
 // pluginName is forwarded to the verb runners so verbose-mode messages
 // carry the same "   <plugin>: ..." prefix as the rest of the runner.
-func runReloadVerb(ctx context.Context, r ReloadSpec, pluginName string, verbose bool) {
+func runReloadVerb(ctx context.Context, r ReloadSpec, hctx Context) {
 	switch r.Verb {
 	case VerbExec, "":
-		runExecVerb(ctx, r.Args, pluginName, verbose)
+		runExecVerb(ctx, r.Args, hctx)
 	case VerbSignal:
-		runSignalVerb(r.Args, pluginName, verbose)
+		runSignalVerb(r.Args, hctx)
 	default:
-		if verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: unknown reload verb %q\n", linePrefix(pluginName), r.Verb)
+		if hctx.Verbose {
+			fmt.Fprintf(hctx.logOutput(), "%swarning: unknown reload verb %q\n", hctx.logPrefix(), r.Verb)
 		}
 	}
 }
 
-func runExecVerb(ctx context.Context, args []string, pluginName string, verbose bool) {
+func runExecVerb(ctx context.Context, args []string, hctx Context) {
 	if len(args) == 0 {
-		if verbose {
-			fmt.Fprintf(os.Stderr, "%swarning: exec verb requires at least one argument\n", linePrefix(pluginName))
+		if hctx.Verbose {
+			fmt.Fprintf(hctx.logOutput(), "%swarning: exec verb requires at least one argument\n", hctx.logPrefix())
 		}
 		return
 	}
 	cmd := subprocess.CommandContext(ctx, args[0], args[1:]...)
-	if err := cmd.Run(); err != nil && verbose {
-		fmt.Fprintf(os.Stderr, "%swarning: %s failed: %v\n", linePrefix(pluginName), args[0], err)
+	if err := cmd.Run(); err != nil && hctx.Verbose {
+		fmt.Fprintf(hctx.logOutput(), "%swarning: %s failed: %v\n", hctx.logPrefix(), args[0], err)
 	}
 }

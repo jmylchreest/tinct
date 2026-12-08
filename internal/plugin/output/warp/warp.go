@@ -27,6 +27,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Warp.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -128,14 +129,14 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) generateTheme(themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("warp", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct.yaml.tmpl")
 	if err != nil {
 		return nil, fmt.Errorf("failed to read theme template: %w", err)
 	}
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct.yaml.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct.yaml.tmpl\n")
 	}
 
 	tmpl, err := template.New("theme").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

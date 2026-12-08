@@ -18,7 +18,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -39,6 +39,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for Helix.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -150,14 +151,14 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) renderTemplate(name string, themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("helix", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load(name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read template %s: %w", name, err)
 	}
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for %s\n", name)
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for %s\n", name)
 	}
 
 	tmpl, err := template.New("helix").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

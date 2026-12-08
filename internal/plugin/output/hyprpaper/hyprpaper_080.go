@@ -23,7 +23,7 @@ func (p *Plugin) setupConfigSymlink(writtenFiles []string) error {
 		// It's a symlink - check if it already points to our file.
 		if linkTarget == tinctConfigFilename || linkTarget == paths.tinctConfig {
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   Config symlink already exists: %s -> %s\n", paths.hyprpaperConf, linkTarget)
+				fmt.Fprintf(p.LogWriter(), "   Config symlink already exists: %s -> %s\n", paths.hyprpaperConf, linkTarget)
 			}
 			return nil
 		}
@@ -38,7 +38,7 @@ func (p *Plugin) setupConfigSymlink(writtenFiles []string) error {
 		if _, statErr := os.Stat(paths.hyprpaperConf); statErr == nil {
 			// Regular file exists - back it up.
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   Backing up existing config: %s -> %s\n", paths.hyprpaperConf, paths.backup)
+				fmt.Fprintf(p.LogWriter(), "   Backing up existing config: %s -> %s\n", paths.hyprpaperConf, paths.backup)
 			}
 			if err := os.Rename(paths.hyprpaperConf, paths.backup); err != nil {
 				return fmt.Errorf("failed to backup existing config: %w", err)
@@ -52,7 +52,7 @@ func (p *Plugin) setupConfigSymlink(writtenFiles []string) error {
 	}
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Created config symlink: %s -> %s\n", paths.hyprpaperConf, tinctConfigFilename)
+		fmt.Fprintf(p.LogWriter(), "   Created config symlink: %s -> %s\n", paths.hyprpaperConf, tinctConfigFilename)
 	}
 
 	return nil

@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"image/color"
 	"io"
-	"log"
+
 	"os"
 	"os/exec"
 	"strings"
@@ -28,6 +28,7 @@ import (
 
 // PluginExecutor provides a unified interface for executing plugins.
 type PluginExecutor struct {
+	logWriter             io.Writer
 	path                  string
 	protocolType          protocol.PluginType
 	pluginProtocolVersion string // Protocol version reported by the plugin (e.g. "0.2.0")
@@ -88,6 +89,26 @@ func NewWithVerboseAndRunner(pluginPath string, verbose bool, runner ProcessRunn
 	// to avoid keeping connections open unnecessarily.
 
 	return executor, nil
+}
+
+// SetLogWriter routes plugin diagnostics while preserving protocol stdout.
+func (e *PluginExecutor) SetLogWriter(w io.Writer) {
+	e.logWriter = w
+	if r, ok := e.processRunner.(*RealProcessRunner); ok {
+		// Successful JSON-stdio commands historically kept stderr quiet.
+		// Preserve that default while exposing their diagnostics in verbose mode.
+		if e.verbose {
+			r.logWriter = w
+		} else {
+			r.logWriter = nil
+		}
+	}
+}
+func (e *PluginExecutor) diagnostics() io.Writer {
+	if e.logWriter != nil {
+		return e.logWriter
+	}
+	return os.Stderr
 }
 
 // ExecuteInput runs an input plugin and returns colors.
@@ -345,7 +366,7 @@ func (e *PluginExecutor) dispenseRPCPlugin(ctx context.Context, name string, plu
 	if e.verbose {
 		logger = hclog.New(&hclog.LoggerOptions{
 			Name:   "plugin",
-			Output: log.Writer(),
+			Output: e.diagnostics(),
 			Level:  hclog.Debug,
 		})
 	} else {
@@ -369,7 +390,8 @@ func (e *PluginExecutor) dispenseRPCPlugin(ctx context.Context, name string, plu
 		Cmd:              rpcCmd,
 		AllowedProtocols: []goplug.Protocol{goplug.ProtocolNetRPC},
 		Logger:           logger,
-		SyncStderr:       os.Stderr, // Forward plugin stderr to parent
+		SyncStdout:       e.logWriter,
+		SyncStderr:       e.diagnostics(), // Forward plugin stderr to parent
 	})
 
 	// Connect via RPC.
@@ -619,7 +641,7 @@ func (e *PluginExecutor) executeOutputJSON(ctx context.Context, palette plugin.P
 	// Legacy behavior (< 0.2.0): stdout is freeform text, display to stderr.
 	// Return empty map — legacy plugins either write nothing or manage their own files.
 	if len(stdoutBytes) > 0 {
-		fmt.Fprint(os.Stderr, string(stdoutBytes))
+		fmt.Fprintln(e.diagnostics(), strings.TrimSuffix(string(stdoutBytes), "\n"))
 	}
 	return make(map[string][]byte), nil
 }

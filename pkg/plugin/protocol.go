@@ -34,12 +34,20 @@ type PluginInfo struct {
 // via --plugin-info so README frontmatter can be diffed against
 // runtime reality by the tinct-check-readmes tool.
 type Metadata struct {
-	RequiredBinaries []string        `json:"required_binaries,omitempty"`
-	OptionalBinaries []string        `json:"optional_binaries,omitempty"`
-	DefaultOutputDir string          `json:"default_output_dir,omitempty"` // ~ stays unexpanded
-	GeneratedFiles   []string        `json:"generated_files,omitempty"`
-	Pattern          string          `json:"pattern,omitempty"` // two-file | single-file | drop-in | flavor-pack
-	Reload           *ReloadMetadata `json:"reload,omitempty"`
+	// ResolvedOutputDirs lists all runtime destinations before explicit CLI overrides.
+	ResolvedOutputDirs []string `json:"resolved_output_dirs,omitempty"`
+	// AlternateGeneratedFiles lists additional files written for each alternate theme type.
+	AlternateGeneratedFiles map[string][]string `json:"alternate_generated_files,omitempty"`
+
+	// ResolvedOutputDir is the runtime destination before explicit CLI overrides.
+	ResolvedOutputDir string          `json:"resolved_output_dir,omitempty"`
+	ThemeTargets      []string        `json:"theme_targets,omitempty"`
+	RequiredBinaries  []string        `json:"required_binaries,omitempty"`
+	OptionalBinaries  []string        `json:"optional_binaries,omitempty"`
+	DefaultOutputDir  string          `json:"default_output_dir,omitempty"` // ~ stays unexpanded
+	GeneratedFiles    []string        `json:"generated_files,omitempty"`
+	Pattern           string          `json:"pattern,omitempty"` // two-file | single-file | drop-in | flavor-pack
+	Reload            *ReloadMetadata `json:"reload,omitempty"`
 }
 
 // ReloadMetadata describes the post-execute reload behaviour in a form

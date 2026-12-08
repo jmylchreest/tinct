@@ -10,7 +10,10 @@
 // Themes extension state probe).
 package hooks
 
-import "context"
+import (
+	"context"
+	"io"
+)
 
 // Spec describes the routine pre/post-execute behaviour of a plugin.
 // All fields are optional; an empty Spec is valid and means "no hooks".
@@ -85,6 +88,8 @@ const (
 // to prefix verbose-mode messages (e.g. "kitty: Created directory: ...")
 // so multi-plugin runs are easy to scan.
 type Context struct {
+	// LogWriter receives plugin diagnostics with attribution supplied by the host.
+	LogWriter     io.Writer
 	PluginName    string
 	DryRun        bool
 	Verbose       bool

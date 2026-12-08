@@ -5,10 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	"image/color"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/spf13/cobra"
@@ -262,6 +266,9 @@ func (m *Manager) RegisterExternalPlugin(name, pluginType, path, description str
 	switch pluginType {
 	case "output":
 		p := NewExternalOutputPlugin(name, description, path)
+		if pluginInfo.Metadata != nil {
+			p.themeMetadata = pluginInfo.Metadata
+		}
 		m.outputRegistry.Register(p)
 		return nil
 	case "input":
@@ -275,11 +282,12 @@ func (m *Manager) RegisterExternalPlugin(name, pluginType, path, description str
 
 // PluginInfo holds metadata returned by a plugin's --plugin-info command.
 type PluginInfo struct {
-	Name            string `json:"name"`
-	Type            string `json:"type"`
-	Version         string `json:"version"`
-	ProtocolVersion string `json:"protocol_version"`
-	Description     string `json:"description"`
+	Metadata        *plugin.Metadata `json:"metadata,omitempty"`
+	Name            string           `json:"name"`
+	Type            string           `json:"type"`
+	Version         string           `json:"version"`
+	ProtocolVersion string           `json:"protocol_version"`
+	Description     string           `json:"description"`
 }
 
 // queryPluginInfo queries a plugin for its metadata.
@@ -334,6 +342,7 @@ func (e *IncompatiblePluginError) Error() string {
 // call sequence, and Configure can push args in once, before the
 // pre-execute checks that need them.
 type externalPluginBase struct {
+	logWriter   io.Writer
 	name        string
 	description string
 	path        string
@@ -380,6 +389,7 @@ func (b *externalPluginBase) sessionContext(ctx context.Context, kind string) (*
 	if err != nil {
 		return nil, fmt.Errorf("failed to create plugin executor: %w", err)
 	}
+	pluginExec.SetLogWriter(b.logWriter)
 	b.execSession = pluginExec
 
 	if !b.configured {
@@ -629,8 +639,130 @@ func (p *ExternalInputPlugin) Close() {
 
 // ExternalOutputPlugin wraps an external executable as an output plugin.
 type ExternalOutputPlugin struct {
+	themeMetadata *plugin.Metadata
 	externalPluginBase
 	alternatePalette *colour.CategorisedPalette
+}
+
+func (p *ExternalOutputPlugin) ThemeTargets() []string {
+	if p.themeMetadata == nil {
+		return nil
+	}
+	return p.themeMetadata.ThemeTargets
+}
+
+// SetLogWriter routes external plugin diagnostics to the host.
+func (p *ExternalOutputPlugin) SetLogWriter(w io.Writer) { p.logWriter = w }
+
+// PlannedThemeFiles resolves literal destinations advertised by external plugins before running them.
+func (p *ExternalOutputPlugin) PlannedThemeFiles() []string {
+	m := p.themeMetadata
+	if m == nil {
+		return nil
+	}
+	dirs := p.plannedThemeDirs(m)
+	names := m.GeneratedFiles
+	if p.alternatePalette != nil {
+		kind := p.alternatePalette.ThemeType.String()
+		additional := m.AlternateGeneratedFiles[kind]
+		if p.legacyEditor(m) && p.name == "opencode" {
+			additional = []string{"tinct-" + kind + ".json"}
+		}
+		names = append(slices.Clone(names), additional...)
+	}
+	var files []string
+	for _, dir := range dirs {
+		for _, name := range names {
+			if dir != "" && filepath.IsLocal(name) {
+				files = append(files, filepath.Join(dir, name))
+			}
+		}
+	}
+	return files
+}
+
+func (p *ExternalOutputPlugin) legacyEditor(m *plugin.Metadata) bool {
+	return len(m.ResolvedOutputDirs) == 0 && m.ResolvedOutputDir == "" && (p.name == "zed" || p.name == "opencode") && m.DefaultOutputDir == "~/.config/"+p.name+"/themes"
+}
+
+func (p *ExternalOutputPlugin) plannedThemeDirs(m *plugin.Metadata) []string {
+	// Released editor plugins auto-detect all installations and do not implement Configure.
+	// The tray has no output-dir CLI flag. Even generic plugin args cannot relocate its files.
+	if p.name == "keylightd-tray" && m.DefaultOutputDir == "~/.config/keylightd/keylightd-tray" && len(m.ResolvedOutputDirs) == 0 {
+		if m.ResolvedOutputDir != "" {
+			return []string{m.ResolvedOutputDir}
+		}
+		return []string{paths.KeylightdTrayDir()}
+	}
+	if dirs := p.legacyPaletteDirs(m); dirs != nil {
+		return dirs
+	}
+	if p.legacyEditor(m) {
+		dirs, err := paths.EditorThemeDirs(p.name, true)
+		if err != nil {
+			return nil
+		}
+		return dirs
+	}
+	if override, ok := p.args["output-dir"].(string); (!ok || override == "") && len(m.ResolvedOutputDirs) > 0 {
+		return m.ResolvedOutputDirs
+	}
+	return []string{p.plannedThemeDir(m)}
+}
+
+func (p *ExternalOutputPlugin) legacyPaletteDirs(m *plugin.Metadata) []string {
+	if m.ResolvedOutputDir == "" && len(m.ResolvedOutputDirs) == 0 {
+		// These released binaries resolve their own destinations and predate Configure.
+		switch {
+		case p.name == "awob" && m.DefaultOutputDir == "~/.config/awob/themes":
+			return []string{paths.AwobThemesDir("")}
+		case p.name == "ptyxis" && m.DefaultOutputDir == "~/.local/share/org.gnome.Ptyxis/palettes":
+			return resolvedDirs(paths.PtyxisPaletteDir(""))
+		case p.name == "spicetify" && m.DefaultOutputDir == "~/.config/spicetify/Themes/tinct":
+			return resolvedDirs(paths.SpicetifyThemeDir(""))
+		}
+	}
+	return nil
+}
+
+func resolvedDirs(dir string, err error) []string {
+	if err != nil {
+		return nil
+	}
+	return []string{dir}
+}
+
+func (p *ExternalOutputPlugin) plannedThemeDir(m *plugin.Metadata) string {
+	if override, ok := p.args["output-dir"].(string); ok && override != "" {
+		dir, err := paths.OutputDirArg(p.args)
+		if err != nil {
+			return ""
+		}
+		return dir
+	}
+	if m.ResolvedOutputDir != "" {
+		return m.ResolvedOutputDir
+	}
+	dir := m.DefaultOutputDir
+	if p.name == "noctalia" && dir == "~/.config/noctalia/palettes" {
+		// Released Noctalia plugins predate resolved_output_dir but honor NOCTALIA_CONFIG_HOME.
+		if root := paths.NoctaliaConfigDir(); root != "" {
+			dir = filepath.Join(root, "palettes")
+		}
+	}
+	switch {
+	case strings.HasPrefix(dir, "~/.config/"):
+		dir = filepath.Join(paths.XDGConfigDir(), dir[len("~/.config/"):])
+	case strings.HasPrefix(dir, "~/.local/share/"):
+		dir = filepath.Join(paths.XDGDataDir(), dir[len("~/.local/share/"):])
+	case strings.HasPrefix(dir, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, dir[2:])
+	}
+	return dir
 }
 
 // NewExternalOutputPlugin creates a new external output plugin wrapper.

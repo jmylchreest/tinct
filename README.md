@@ -26,6 +26,12 @@ git clone https://github.com/jmylchreest/tinct.git
 cd tinct && go build -o tinct ./cmd/tinct
 ```
 
+## Using Tinct alongside another theme manager
+
+During generation, Tinct asks the running Noctalia Shell which templates and greeter sync settings are enabled. It also reads Matugen's configured template destinations from `$XDG_CONFIG_HOME/matugen/config.toml` (use `--matugen-config PATH` for another config). Installing Matugen alone has no effect. Discovery failures leave generation available and appear with `--verbose`.
+
+Tinct reports overlaps and continues by default. Add `--skip-managed luciole,noctalia-greeter` to defer those outputs, or `--skip-managed all` for every managed output. The flag can be repeated. Qt's sibling colour schemes can coexist and only produce an advisory. Matugen matches actual file destinations, including arbitrarily named templates. External output plugins can advertise literal destinations using `metadata.default_output_dir` and `metadata.generated_files`, and alternate application IDs using `metadata.theme_targets` in `--plugin-info`.
+
 ## Quick start
 
 ### From an image

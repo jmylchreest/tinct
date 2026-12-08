@@ -74,6 +74,7 @@ func resolveConfigPaths(writtenFiles []string) *configPaths {
 
 // Plugin implements the output.Plugin interface for Hyprpaper.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -235,7 +236,7 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override and versioned template support.
 	loader := tmplloader.New("hyprpaper", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	// Enable versioned template selection based on installed hyprpaper version.
@@ -243,10 +244,10 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 	if targetVersion != "" {
 		loader.WithTargetVersion(targetVersion)
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Detected hyprpaper version: %s\n", targetVersion)
+			fmt.Fprintf(p.LogWriter(), "   Detected hyprpaper version: %s\n", targetVersion)
 		}
 	} else if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Could not detect hyprpaper version, using default templates\n")
+		fmt.Fprintf(p.LogWriter(), "   Could not detect hyprpaper version, using default templates\n")
 	}
 
 	tmplContent, fromCustom, err := loader.Load("tinct.conf.tmpl")
@@ -256,7 +257,7 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct.conf.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct.conf.tmpl\n")
 	}
 
 	tmpl, err := template.New("config").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -279,7 +280,7 @@ func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err er
 	_, err = exec.LookPath("hyprctl")
 	if err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: hyprctl not found - wallpaper setting will not be available\n")
+			fmt.Fprintf(p.LogWriter(), "   Warning: hyprctl not found - wallpaper setting will not be available\n")
 		}
 	}
 
@@ -312,12 +313,12 @@ func (p *Plugin) handleConfigManagement(writtenFiles []string) {
 	case p.isVersion081OrNewer():
 		// v0.8.1+ reintroduced source= support.
 		if err := p.restoreSourceConfig(writtenFiles); err != nil && p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: failed to restore source config: %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   Warning: failed to restore source config: %v\n", err)
 		}
 	case p.isVersion08OrNewer():
 		// v0.8.0 only - setup symlink since source= is not supported.
 		if err := p.setupConfigSymlink(writtenFiles); err != nil && p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: failed to setup config symlink: %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   Warning: failed to setup config symlink: %v\n", err)
 		}
 	}
 }
@@ -330,14 +331,14 @@ func (p *Plugin) applyWallpaper(ctx context.Context, wallpaperPath string) {
 		cmd := subprocess.CommandContext(ctx, "hyprctl", "hyprpaper", "listloaded")
 		if err := cmd.Run(); err != nil {
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   Skipping wallpaper application (hyprpaper not running)\n")
+				fmt.Fprintf(p.LogWriter(), "   Skipping wallpaper application (hyprpaper not running)\n")
 			}
 			return
 		}
 	}
 
 	if err := p.setWallpaper(ctx, wallpaperPath); err != nil && p.verbose {
-		fmt.Fprintf(os.Stderr, "   Failed to set wallpaper: %v\n", err)
+		fmt.Fprintf(p.LogWriter(), "   Failed to set wallpaper: %v\n", err)
 	}
 }
 
@@ -369,7 +370,7 @@ func (p *Plugin) setWallpaperV08(ctx context.Context, absPath string) error {
 	// Empty monitor = fallback/wildcard, fit_mode is optional.
 	arg := "," + absPath + ","
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Running: hyprctl hyprpaper wallpaper '%s'\n", arg)
+		fmt.Fprintf(p.LogWriter(), "   Running: hyprctl hyprpaper wallpaper '%s'\n", arg)
 	}
 
 	// #nosec G204 -- hyprctl is a system command with validated absolute path for wallpaper.
@@ -380,7 +381,7 @@ func (p *Plugin) setWallpaperV08(ctx context.Context, absPath string) error {
 	}
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Set wallpaper using hyprpaper 0.8+ IPC: %s (output: %s)\n", absPath, strings.TrimSpace(string(cmdOutput)))
+		fmt.Fprintf(p.LogWriter(), "   Set wallpaper using hyprpaper 0.8+ IPC: %s (output: %s)\n", absPath, strings.TrimSpace(string(cmdOutput)))
 	}
 
 	return nil
@@ -413,7 +414,7 @@ func (p *Plugin) getAssignmentsOrWildcard(ctx context.Context) []string {
 	assignments, err := p.getActiveWallpaperAssignments(ctx)
 	if err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Warning: failed to get active assignments, using wildcard: %v\n", err)
+			fmt.Fprintf(p.LogWriter(), "   Warning: failed to get active assignments, using wildcard: %v\n", err)
 		}
 		return []string{""}
 	}
@@ -438,12 +439,12 @@ func (p *Plugin) setWallpaperOnMonitors(ctx context.Context, assignments []strin
 		cmd := subprocess.CommandContext(ctx, "hyprctl", "hyprpaper", "wallpaper", monitor+","+absPath)
 		if err := cmd.Run(); err != nil {
 			if p.verbose {
-				fmt.Fprintf(os.Stderr, "   Warning: failed to set wallpaper on %s: %v\n", monitorDisplayName(monitor), err)
+				fmt.Fprintf(p.LogWriter(), "   Warning: failed to set wallpaper on %s: %v\n", monitorDisplayName(monitor), err)
 			}
 			continue
 		}
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Set wallpaper on %s\n", monitorDisplayName(monitor))
+			fmt.Fprintf(p.LogWriter(), "   Set wallpaper on %s\n", monitorDisplayName(monitor))
 		}
 	}
 }
@@ -454,9 +455,9 @@ func (p *Plugin) logWallpaperResult(assignments []string, absPath string) {
 		return
 	}
 	if len(assignments) == 1 && assignments[0] == "" {
-		fmt.Fprintf(os.Stderr, "   Set wallpaper using hyprpaper (wildcard): %s\n", absPath)
+		fmt.Fprintf(p.LogWriter(), "   Set wallpaper using hyprpaper (wildcard): %s\n", absPath)
 	} else {
-		fmt.Fprintf(os.Stderr, "   Set wallpaper using hyprpaper on %d monitor(s): %s\n", len(assignments), absPath)
+		fmt.Fprintf(p.LogWriter(), "   Set wallpaper using hyprpaper on %d monitor(s): %s\n", len(assignments), absPath)
 	}
 }
 

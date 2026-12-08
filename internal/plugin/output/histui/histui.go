@@ -28,6 +28,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for histui.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -126,7 +127,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New("histui", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load("tinct-colors.css.tmpl")
 	if err != nil {
@@ -135,7 +136,7 @@ func (p *Plugin) generateColors(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct-colors.css.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct-colors.css.tmpl\n")
 	}
 
 	tmpl, err := template.New("colors").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -162,7 +163,7 @@ func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err er
 			return true, "histuid executable not found on $PATH and " + histuiConfigDir + " does not exist", nil
 		}
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Note: histuid not found on $PATH but %s exists - continuing\n", histuiConfigDir)
+			fmt.Fprintf(p.LogWriter(), "   Note: histuid not found on $PATH but %s exists - continuing\n", histuiConfigDir)
 		}
 	}
 	return false, "", nil

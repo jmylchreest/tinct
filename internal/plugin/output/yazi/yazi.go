@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -31,6 +31,7 @@ var templates embed.FS
 // We write flavor.toml into that directory; the user activates it via
 // `[flavor] dark = "<name>"` in their theme.toml.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	themeName string
 	verbose   bool
@@ -107,7 +108,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 
 	loader := tmplloader.New("yazi", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, _, err := loader.Load("flavor.toml.tmpl")
 	if err != nil {

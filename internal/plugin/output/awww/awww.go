@@ -6,7 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"os"
+
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -36,6 +36,7 @@ const (
 
 // Plugin implements the output.Plugin interface for awww.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir      string
 	verbose        bool
 	transitionType string
@@ -157,7 +158,7 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 	// Load template with custom override support.
 	loader := tmplloader.New("awww", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, fromCustom, err := loader.Load("tinct-awww.sh.tmpl")
@@ -167,7 +168,7 @@ func (p *Plugin) generateConfig(themeData *colour.ThemeData) ([]byte, error) {
 
 	// Log if using custom template.
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for tinct-awww.sh.tmpl\n")
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for tinct-awww.sh.tmpl\n")
 	}
 
 	tmpl, err := template.New("config").Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))
@@ -232,7 +233,7 @@ func (p *Plugin) setWallpaper(ctx context.Context, wallpaperPath string) error {
 	checkCmd := exec.CommandContext(ctx, "awww", "query")
 	if err := checkCmd.Run(); err != nil {
 		if p.verbose {
-			fmt.Fprintf(os.Stderr, "   Skipping wallpaper application (awww-daemon not running)\n")
+			fmt.Fprintf(p.LogWriter(), "   Skipping wallpaper application (awww-daemon not running)\n")
 		}
 		return nil
 	}
@@ -266,7 +267,7 @@ func (p *Plugin) setWallpaper(ctx context.Context, wallpaperPath string) error {
 	args = append(args, absPath)
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Running: awww %s\n", strings.Join(args, " "))
+		fmt.Fprintf(p.LogWriter(), "   Running: awww %s\n", strings.Join(args, " "))
 	}
 
 	// #nosec G204 -- awww is a system command with validated absolute path for wallpaper.
@@ -277,7 +278,7 @@ func (p *Plugin) setWallpaper(ctx context.Context, wallpaperPath string) error {
 	}
 
 	if p.verbose {
-		fmt.Fprintf(os.Stderr, "   Set wallpaper using awww: %s\n", absPath)
+		fmt.Fprintf(p.LogWriter(), "   Set wallpaper using awww: %s\n", absPath)
 	}
 
 	return nil

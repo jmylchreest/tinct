@@ -10,7 +10,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"text/template"
 
@@ -42,6 +42,7 @@ func GetEmbeddedTemplates() embed.FS {
 
 // Plugin implements the output.Plugin interface for the foot terminal.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 	tty       string
@@ -175,7 +176,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) renderTemplate(name string, themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New(pluginName, templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 	tmplContent, fromCustom, err := loader.Load(name)
 	if err != nil {
@@ -183,7 +184,7 @@ func (p *Plugin) renderTemplate(name string, themeData *colour.ThemeData) ([]byt
 	}
 
 	if p.verbose && fromCustom {
-		fmt.Fprintf(os.Stderr, "   Using custom template for %s\n", name)
+		fmt.Fprintf(p.LogWriter(), "   Using custom template for %s\n", name)
 	}
 
 	tmpl, err := template.New(name).Funcs(utils.TemplateFuncs()).Parse(string(tmplContent))

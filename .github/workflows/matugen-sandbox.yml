@@ -1,0 +1,38 @@
+name: Matugen sandbox
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matugen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+      - name: Test Noctalia IPC discovery and generation policy
+        run: go test ./internal/thememanager ./internal/cli -run "TestDiscover|TestGenerateReportsManagedOutput"
+      - name: Build Tinct and verify the pinned Matugen release
+        shell: bash
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/tinct" ./cmd/tinct
+          cd "$RUNNER_TEMP"
+          curl -fsSLo matugen.tar.gz https://github.com/InioX/matugen/releases/download/v4.2.0/matugen-4.2.0-x86_64.tar.gz
+          echo 'a2e3b50e49ed6439999ba3c252ed04fabd98ee4e9d12e5e5dff2e66370569751  matugen.tar.gz' | sha256sum -c -
+          tar -xzf matugen.tar.gz matugen
+      - name: Exercise Matugen output paths offline
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --user 65534:65534 --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+            -v "$RUNNER_TEMP/tinct:/usr/local/bin/tinct:ro" \
+            -v "$RUNNER_TEMP/matugen:/usr/local/bin/matugen:ro" \
+            -v "$PWD/testdata/abstract-swirls.jpg:/fixture.jpg:ro" \
+            -v "$PWD/tests/sandbox/matugen/check.sh:/check.sh:ro" \
+            ubuntu:24.04 sh /check.sh

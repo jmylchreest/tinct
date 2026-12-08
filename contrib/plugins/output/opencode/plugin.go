@@ -8,7 +8,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
+	"strings"
+
 	"text/template"
 
 	"github.com/jmylchreest/tinct/pkg/colour"
@@ -33,34 +34,24 @@ type Plugin struct {
 	outputDir string
 }
 
-// detectOpenCodePaths finds all installed OpenCode theme directories.
-//
-// Looks for both the resolved XDG config dir (paths.XDGConfigDir, which
-// honours $XDG_CONFIG_HOME and falls back to platform defaults) and
-// the conventional ~/.config/opencode in case the user has that
-// configured but XDG_CONFIG_HOME points elsewhere. Duplicates are
-// elided so we don't write the same theme twice.
-func detectOpenCodePaths() ([]string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get home directory: %w", err)
+func (p *Plugin) outputDirs(fallback bool) ([]string, error) {
+	if p.outputDir != "" {
+		return []string{p.outputDir}, nil
 	}
-
-	var found []string
-	add := func(dir string) {
-		themesPath := filepath.Join(dir, "themes")
-		if slices.Contains(found, themesPath) {
-			return
-		}
-		if _, statErr := os.Stat(dir); statErr == nil {
-			found = append(found, themesPath)
-		}
+	return paths.EditorThemeDirs("opencode", fallback)
+}
+func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	if dir, ok := req.Args["output-dir"].(string); ok {
+		p.outputDir = dir
 	}
-
-	add(filepath.Join(paths.XDGConfigDir(), "opencode"))
-	add(filepath.Join(home, ".config", "opencode"))
-
-	return found, nil
+	if p.outputDir == "~" || strings.HasPrefix(p.outputDir, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		p.outputDir = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p.outputDir, "~"), "/"))
+	}
+	return nil
 }
 
 // Generate creates an OpenCode theme JSON file from the palette data.
@@ -163,28 +154,9 @@ func (p *Plugin) writeThemeFiles(content []byte) (map[string][]byte, error) {
 
 // writeThemeFilesWithName writes theme content with a specific filename.
 func (p *Plugin) writeThemeFilesWithName(content []byte, filename string) (map[string][]byte, error) {
-	// Determine output directories.
-	var outputDirs []string
-	if p.outputDir != "" {
-		// User specified a custom output directory - use only that.
-		outputDirs = []string{p.outputDir}
-	} else {
-		// No custom directory specified - detect OpenCode installation paths.
-		detectedPaths, err := detectOpenCodePaths()
-		if err != nil {
-			return nil, err
-		}
-
-		if len(detectedPaths) == 0 {
-			// Fallback to default if no installations detected.
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return nil, fmt.Errorf("failed to get home directory: %w", err)
-			}
-			outputDirs = []string{filepath.Join(home, ".config", "opencode", "themes")}
-		} else {
-			outputDirs = detectedPaths
-		}
+	outputDirs, err := p.outputDirs(true)
+	if err != nil {
+		return nil, err
 	}
 
 	// Generate files for all output directories.
@@ -206,7 +178,7 @@ func (p *Plugin) writeThemeFilesWithName(content []byte, filename string) (map[s
 // PreExecute checks if OpenCode config directory exists.
 func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err error) {
 	// Detect OpenCode installations.
-	detectedPaths, err := detectOpenCodePaths()
+	detectedPaths, err := p.outputDirs(false)
 	if err != nil {
 		return false, "", err
 	}
@@ -239,6 +211,10 @@ func (l *stdLogger) Printf(format string, args ...any) {
 // what the plugin actually does — they're the machine-checkable
 // counterpart to the README's `plugin:` block.
 func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
+	dirs, err := p.outputDirs(true)
+	if err != nil {
+		dirs = nil
+	}
 	return tinctplugin.PluginInfo{
 		Name:            "opencode",
 		Type:            "output",
@@ -249,9 +225,11 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 		Metadata: &tinctplugin.Metadata{
 			// OpenCode detection is by config-directory presence, not
 			// by a binary on PATH; no required_binaries to declare.
-			DefaultOutputDir: "~/.config/opencode/themes",
-			GeneratedFiles:   []string{"tinct.json"},
-			Pattern:          "single-file",
+			ResolvedOutputDirs:      dirs,
+			DefaultOutputDir:        "~/.config/opencode/themes",
+			AlternateGeneratedFiles: map[string][]string{"dark": {"tinct-dark.json"}, "light": {"tinct-light.json"}},
+			GeneratedFiles:          []string{"tinct.json"},
+			Pattern:                 "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				Method:             "none",
 				UserActionRequired: true,

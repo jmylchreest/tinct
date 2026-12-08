@@ -14,7 +14,7 @@ import (
 
 	"github.com/jmylchreest/tinct/pkg/colour"
 	tinctplugin "github.com/jmylchreest/tinct/pkg/plugin"
-	"github.com/jmylchreest/tinct/pkg/plugin/config"
+
 	"github.com/jmylchreest/tinct/pkg/plugin/hooks"
 	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	tincttemplate "github.com/jmylchreest/tinct/pkg/template"
@@ -24,9 +24,6 @@ import (
 var templatesFS embed.FS
 
 const (
-	// themesDirName is the awob themes subdirectory under the user's
-	// awob config dir. awob-daemon reads themes from this location.
-	themesDirName = "themes"
 
 	// palettesDirName is the relative subdirectory within themes/ where
 	// importable palette files live. The daemon doesn't load these
@@ -58,8 +55,7 @@ type Plugin struct {
 // Resolution order: --awob.output-dir flag → TINCT_PLUGIN_AWOB_OUTPUT_DIR
 // env var → $XDG_CONFIG_HOME/awob/themes (the awob daemon default).
 func (p *Plugin) resolveThemesDir() string {
-	fallback := filepath.Join(paths.XDGConfigDir(), "awob", themesDirName)
-	return config.Resolve("awob", "output_dir", p.outputDir, fallback)
+	return paths.AwobThemesDir(p.outputDir)
 }
 
 // Generate produces three files:
@@ -253,6 +249,7 @@ func (l *stdLogger) Printf(format string, args ...any) {
 // what the plugin actually does — they're the machine-checkable
 // counterpart to the README's `plugin:` block.
 func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
+	dir := p.resolveThemesDir()
 	return tinctplugin.PluginInfo{
 		Name:            "awob",
 		Type:            "output",
@@ -265,8 +262,9 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 			// CLI on PATH, or ~/.config/awob present. None is strictly
 			// required at install time — declare the CLI as optional so
 			// users see what enables the automatic force-palette reload.
-			OptionalBinaries: []string{"awob", "awob-daemon"},
-			DefaultOutputDir: "~/.config/awob/themes",
+			OptionalBinaries:  []string{"awob", "awob-daemon"},
+			ResolvedOutputDir: dir,
+			DefaultOutputDir:  "~/.config/awob/themes",
 			GeneratedFiles: []string{
 				"_palettes/tinct.kdl",
 				"tinct/scene.kdl",
@@ -328,4 +326,14 @@ func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.Them
 		WallpaperPath: "",
 		ThemeName:     "Tinct",
 	}
+}
+
+// Configure applies the host's explicit destination before generation.
+func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	dir, err := paths.OutputDirArg(req.Args)
+	if err != nil {
+		return err
+	}
+	p.outputDir = dir
+	return nil
 }

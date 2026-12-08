@@ -28,6 +28,7 @@ var templates embed.FS
 
 // Plugin implements the output.Plugin interface for GTK4 themes.
 type Plugin struct {
+	utils.DiagnosticOutput
 	outputDir string
 	verbose   bool
 }
@@ -124,7 +125,7 @@ func (p *Plugin) Generate(themeData *colour.ThemeData) (map[string][]byte, error
 func (p *Plugin) generateCSS(themeData *colour.ThemeData) ([]byte, error) {
 	loader := tmplloader.New("gtk4", templates)
 	if p.verbose {
-		loader.WithVerbose(true, utils.NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, utils.NewVerboseLogger(p.LogWriter()))
 	}
 
 	tmplContent, _, err := loader.Load("tinct-gtk4.css.tmpl")
@@ -163,17 +164,17 @@ func (p *Plugin) PostExecute(_ context.Context, execCtx output.ExecutionContext,
 	}
 
 	if !alreadyConfigured {
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
-		fmt.Fprintf(os.Stderr, "  GTK4 Theme Configuration Required\n")
-		fmt.Fprintf(os.Stderr, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "Add this line to %s:\n", gtkCSSPath)
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "    @import url(\"tinct-gtk4.css\");\n")
-		fmt.Fprintf(os.Stderr, "\n")
-		fmt.Fprintf(os.Stderr, "Changes will apply to newly opened GTK4 applications.\n")
-		fmt.Fprintf(os.Stderr, "\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+		fmt.Fprintf(p.LogWriter(), "  GTK4 Theme Configuration Required\n")
+		fmt.Fprintf(p.LogWriter(), "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "Add this line to %s:\n", gtkCSSPath)
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "    @import url(\"tinct-gtk4.css\");\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
+		fmt.Fprintf(p.LogWriter(), "Changes will apply to newly opened GTK4 applications.\n")
+		fmt.Fprintf(p.LogWriter(), "\n")
 	}
 
 	return nil

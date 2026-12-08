@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	"os"
+	"io"
 	"strings"
 	"text/template"
 
@@ -20,10 +20,10 @@ import (
 // templateFile is the basename inside embedFS (e.g. "tinct.colors.tmpl"); the
 // text/template name is the same with any .tmpl suffix stripped. verbose
 // toggles progress logging inside tmplloader.
-func RenderTemplate(pluginName, templateFile string, embedFS embed.FS, data any, verbose bool) (rendered []byte, fromCustom bool, err error) {
+func RenderTemplate(pluginName, templateFile string, embedFS embed.FS, data any, verbose bool, logWriter io.Writer) (rendered []byte, fromCustom bool, err error) {
 	loader := tmplloader.New(pluginName, embedFS)
 	if verbose {
-		loader.WithVerbose(true, NewVerboseLogger(os.Stderr))
+		loader.WithVerbose(true, NewVerboseLogger(logWriter))
 	}
 
 	content, fromCustom, err := loader.Load(templateFile)

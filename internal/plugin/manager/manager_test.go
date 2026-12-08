@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -11,6 +12,7 @@ import (
 	"github.com/jmylchreest/tinct/internal/colour"
 	"github.com/jmylchreest/tinct/internal/plugin/input"
 	"github.com/jmylchreest/tinct/internal/plugin/output"
+	sdk "github.com/jmylchreest/tinct/pkg/plugin"
 )
 
 // Mock input plugin for testing.
@@ -383,5 +385,126 @@ func TestRegisterExternalPluginUnknownType(t *testing.T) {
 	err := manager.RegisterExternalPlugin("test", "unknown", tmpFile, "Test")
 	if err == nil {
 		t.Error("Expected error for unknown plugin type or failed query")
+	}
+}
+
+func TestPlannedNoctaliaPalette(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("NOCTALIA_CONFIG_HOME", root)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	p := NewExternalOutputPlugin("noctalia", "", "")
+	p.themeMetadata = &sdk.Metadata{DefaultOutputDir: "~/.config/noctalia/palettes", GeneratedFiles: []string{"tinct.json"}}
+	check := func(dir string) {
+		t.Helper()
+		files := p.PlannedThemeFiles()
+		if len(files) != 1 || files[0] != filepath.Join(dir, "tinct.json") {
+			t.Fatalf("planned files %v for %s", files, dir)
+		}
+	}
+	check(filepath.Join(root, "palettes"))
+	p.themeMetadata.ResolvedOutputDir = t.TempDir()
+	check(p.themeMetadata.ResolvedOutputDir)
+	override := t.TempDir()
+	p.SetArgs(map[string]any{"output-dir": override})
+	check(override)
+}
+
+func TestEditorPreflightDestinations(t *testing.T) {
+	for _, name := range []string{"zed", "opencode"} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			xdg := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("XDG_CONFIG_HOME", xdg)
+			secondary := filepath.Join(xdg, name)
+			if name == "zed" {
+				secondary = filepath.Join(home, ".var", "app", "dev.zed.Zed", "config", "zed")
+			}
+			if err := os.MkdirAll(secondary, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			p := NewExternalOutputPlugin(name, "", "")
+			m := &sdk.Metadata{DefaultOutputDir: "~/.config/" + name + "/themes", GeneratedFiles: []string{"tinct.json"}}
+			p.themeMetadata = m
+			secondFile := filepath.Join(secondary, "themes", "tinct.json")
+			if files := p.PlannedThemeFiles(); !slices.Equal(files, []string{secondFile}) {
+				t.Fatalf("single installation: %v", files)
+			}
+			native := filepath.Join(home, ".config", name)
+			if err := os.MkdirAll(native, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			checkEditorPlans(t, p, m, name, native, secondary)
+			override := t.TempDir()
+			p.SetAlternatePalette(nil)
+			p.SetArgs(map[string]any{"output-dir": override})
+			if files := p.PlannedThemeFiles(); !slices.Equal(files, []string{filepath.Join(override, "tinct.json")}) {
+				t.Fatalf("override: %v", files)
+			}
+		})
+	}
+}
+
+func checkEditorPlans(t *testing.T, p *ExternalOutputPlugin, m *sdk.Metadata, name, native, secondary string) {
+	t.Helper()
+	for _, modern := range []bool{false, true} {
+		if modern {
+			m.ResolvedOutputDirs = []string{filepath.Join(native, "themes"), filepath.Join(secondary, "themes")}
+			if name == "opencode" {
+				m.AlternateGeneratedFiles = map[string][]string{"light": {"tinct-light.json"}}
+			}
+		}
+		p.SetAlternatePalette(&colour.CategorisedPalette{ThemeType: colour.ThemeLight})
+		files := p.PlannedThemeFiles()
+		for _, dir := range []string{native, secondary} {
+			if !slices.Contains(files, filepath.Join(dir, "themes", "tinct.json")) {
+				t.Fatalf("missing destination for %s: %v", dir, files)
+			}
+			if name == "opencode" && !slices.Contains(files, filepath.Join(dir, "themes", "tinct-light.json")) {
+				t.Fatalf("missing alternate: %v", files)
+			}
+		}
+	}
+}
+
+func TestReleasedPalettePluginDestinations(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	tray := t.TempDir()
+	t.Setenv("TINCT_PLUGIN_KEYLIGHTD_TRAY_OUTPUT_DIR", tray)
+	awob := t.TempDir()
+	ptyxis := t.TempDir()
+	t.Setenv("TINCT_PLUGIN_AWOB_OUTPUT_DIR", awob)
+	t.Setenv("TINCT_PLUGIN_PTYXIS_OUTPUT_DIR", ptyxis)
+	for _, tc := range []struct{ name, documented, actual, file string }{
+		{"keylightd-tray", "~/.config/keylightd/keylightd-tray", tray, "tinct-colours.css"},
+		{"awob", "~/.config/awob/themes", awob, "_palettes/tinct.kdl"},
+		{"ptyxis", "~/.local/share/org.gnome.Ptyxis/palettes", ptyxis, "tinct.palette"},
+		{"spicetify", "~/.config/spicetify/Themes/tinct", filepath.Join(home, ".config", "spicetify", "Themes", "tinct"), "color.ini"},
+	} {
+		p := NewExternalOutputPlugin(tc.name, "", "")
+		p.themeMetadata = &sdk.Metadata{DefaultOutputDir: tc.documented, GeneratedFiles: []string{tc.file}}
+		p.SetArgs(map[string]any{"output-dir": t.TempDir()}) // These older plugins ignore Configure.
+		if got := p.PlannedThemeFiles(); !slices.Equal(got, []string{filepath.Join(tc.actual, tc.file)}) {
+			t.Errorf("%s planned %v", tc.name, got)
+		}
+	}
+}
+func TestReleasedFlatpakPtyxisDestination(t *testing.T) {
+	home := t.TempDir()
+	bin := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", bin)
+	t.Setenv("TINCT_PLUGIN_PTYXIS_OUTPUT_DIR", "")
+	if err := os.WriteFile(filepath.Join(bin, "flatpak"), []byte("#!/bin/sh\necho app.devsuite.Ptyxis\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := NewExternalOutputPlugin("ptyxis", "", "")
+	p.themeMetadata = &sdk.Metadata{DefaultOutputDir: "~/.local/share/org.gnome.Ptyxis/palettes", GeneratedFiles: []string{"tinct.palette"}}
+	want := filepath.Join(home, ".var", "app", "app.devsuite.Ptyxis", "data", "org.gnome.Ptyxis", "palettes", "tinct.palette")
+	if got := p.PlannedThemeFiles(); !slices.Equal(got, []string{want}) {
+		t.Fatalf("got %v want %s", got, want)
 	}
 }

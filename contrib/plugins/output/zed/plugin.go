@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/template"
 
 	"github.com/jmylchreest/tinct/pkg/colour"
 	tinctplugin "github.com/jmylchreest/tinct/pkg/plugin"
+	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	tincttemplate "github.com/jmylchreest/tinct/pkg/template"
 )
 
@@ -26,28 +28,24 @@ type Plugin struct {
 	outputDir string
 }
 
-// detectZedPaths finds all installed Zed configurations (standard and Flatpak).
-func detectZedPaths() ([]string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get home directory: %w", err)
+func (p *Plugin) outputDirs(fallback bool) ([]string, error) {
+	if p.outputDir != "" {
+		return []string{p.outputDir}, nil
 	}
-
-	var paths []string
-
-	// Check for standard Zed installation.
-	standardPath := filepath.Join(home, ".config", "zed", "themes")
-	if _, err := os.Stat(filepath.Join(home, ".config", "zed")); err == nil {
-		paths = append(paths, standardPath)
+	return paths.EditorThemeDirs("zed", fallback)
+}
+func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	if dir, ok := req.Args["output-dir"].(string); ok {
+		p.outputDir = dir
 	}
-
-	// Check for Flatpak Zed installation.
-	flatpakPath := filepath.Join(home, ".var", "app", "dev.zed.Zed", "config", "zed", "themes")
-	if _, err := os.Stat(filepath.Join(home, ".var", "app", "dev.zed.Zed", "config", "zed")); err == nil {
-		paths = append(paths, flatpakPath)
+	if p.outputDir == "~" || strings.HasPrefix(p.outputDir, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		p.outputDir = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p.outputDir, "~"), "/"))
 	}
-
-	return paths, nil
+	return nil
 }
 
 // Generate creates a Zed theme JSON file from the palette data.
@@ -175,28 +173,9 @@ func (p *Plugin) executeTemplate(tmpl *template.Template, themeData *colour.Them
 
 // writeThemeFiles writes theme content to all appropriate output directories.
 func (p *Plugin) writeThemeFiles(content []byte) (map[string][]byte, error) {
-	// Determine output directories.
-	var outputDirs []string
-	if p.outputDir != "" {
-		// User specified a custom output directory - use only that.
-		outputDirs = []string{p.outputDir}
-	} else {
-		// No custom directory specified - detect Zed installation paths.
-		detectedPaths, err := detectZedPaths()
-		if err != nil {
-			return nil, err
-		}
-
-		if len(detectedPaths) == 0 {
-			// Fallback to default if no installations detected.
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return nil, fmt.Errorf("failed to get home directory: %w", err)
-			}
-			outputDirs = []string{filepath.Join(home, ".config", "zed", "themes")}
-		} else {
-			outputDirs = detectedPaths
-		}
+	outputDirs, err := p.outputDirs(true)
+	if err != nil {
+		return nil, err
 	}
 
 	// Generate files for all output directories.
@@ -218,7 +197,7 @@ func (p *Plugin) writeThemeFiles(content []byte) (map[string][]byte, error) {
 // PreExecute checks if Zed is installed (config directory exists).
 func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err error) {
 	// Detect Zed installations.
-	detectedPaths, err := detectZedPaths()
+	detectedPaths, err := p.outputDirs(false)
 	if err != nil {
 		return false, "", err
 	}
@@ -250,6 +229,10 @@ func (l *stdLogger) Printf(format string, args ...any) {
 // against runtime reality. Keep these fields in sync with what the plugin
 // actually does.
 func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
+	dirs, err := p.outputDirs(true)
+	if err != nil {
+		dirs = nil
+	}
 	return tinctplugin.PluginInfo{
 		Name:            "zed",
 		Type:            "output",
@@ -262,9 +245,10 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 			// ~/.config/zed and Flatpak at
 			// ~/.var/app/dev.zed.Zed/config/zed); no binary on PATH is
 			// required.
-			DefaultOutputDir: "~/.config/zed/themes",
-			GeneratedFiles:   []string{"tinct.json"},
-			Pattern:          "single-file",
+			ResolvedOutputDirs: dirs,
+			DefaultOutputDir:   "~/.config/zed/themes",
+			GeneratedFiles:     []string{"tinct.json"},
+			Pattern:            "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				// Zed watches its themes directory and reloads the
 				// active theme live when its file changes.

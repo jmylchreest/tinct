@@ -63,13 +63,8 @@ jobs:
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          files: ./coverage.out
-          flags: unittests
-          name: codecov-umbrella
-          fail_ci_if_error: false
+      - name: Measure output plugin coverage through the CLI
+        run: go test -race -coverpkg=./internal/cli,./internal/plugin/output/... -coverprofile=coverage-output.out ./internal/cli -run '^TestOutputDiagnosticsPreserveGeneratedFiles$'
 
       - name: Run benchmarks
         run: go test -bench=. -benchmem ./...
@@ -85,13 +80,21 @@ jobs:
           for mod in $(find contrib -name go.mod | sort); do
             dir="$(dirname "$mod")"
             echo "::group::$dir"
-            if ! (cd "$dir" && go build ./... && go test ./...); then
+            if ! (cd "$dir" && go build ./... && go test -covermode=atomic -coverprofile=coverage.out ./...); then
               echo "::error file=$mod::contrib module failed: $dir"
               failed=1
             fi
             echo "::endgroup::"
           done
           exit "$failed"
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          directory: .
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
 
   # Lint job - runs on all pushes and PRs
   lint:

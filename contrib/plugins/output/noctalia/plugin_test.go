@@ -453,3 +453,12 @@ func TestHooksDeclaresNoReloadVerb(t *testing.T) {
 		t.Errorf("Hooks declares a reload verb (%+v); PostExecute already reloads", spec.Reload)
 	}
 }
+
+func TestMetadataResolvesCustomHome(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("NOCTALIA_CONFIG_HOME", root)
+	p := &Plugin{}
+	if got := p.GetMetadata().Metadata.ResolvedOutputDir; got != filepath.Join(root, "palettes") {
+		t.Fatalf("resolved palette directory %q", got)
+	}
+}

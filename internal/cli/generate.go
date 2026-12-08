@@ -34,15 +34,17 @@ func isValidPath(path string) bool { return subprocess.ValidPath(path) }
 
 var (
 	// Generate command flags.
-	generateInputPlugin string
-	generateOutputs     []string
-	generateDryRun      bool
-	generatePreview     bool
-	generateSavePalette string
-	generateVerbose     bool
-	generatePluginArgs  map[string]string
-	generateBackend     string
-	generateForce       bool
+	generateInputPlugin   string
+	generateOutputs       []string
+	generateDryRun        bool
+	generatePreview       bool
+	generateSavePalette   string
+	generateVerbose       bool
+	generatePluginArgs    map[string]string
+	generateBackend       string
+	generateSkipManaged   []string
+	generateMatugenConfig string
+	generateForce         bool
 
 	// generateManifestManager is the manifest manager for tracking generated files.
 	generateManifestManager *manifest.Manager
@@ -73,6 +75,8 @@ func init() {
 	generateCmd.Flags().StringVar(&generateBackend, "backend", "kmeans", "Colour extraction backend (kmeans)")
 	generateCmd.Flags().BoolVarP(&generateVerbose, "verbose", "v", false, "Verbose output")
 	generateCmd.Flags().StringToStringVar(&generatePluginArgs, "plugin-args", nil, "Plugin-specific arguments (key=value format, repeatable for multiple plugins)")
+	generateCmd.Flags().StringSliceVar(&generateSkipManaged, "skip-managed", nil, "Skip managed output plugins (comma-separated plugin names or all)")
+	generateCmd.Flags().StringVar(&generateMatugenConfig, "matugen-config", "", "Matugen configuration to inspect for managed outputs")
 	generateCmd.Flags().BoolVar(&generateForce, "force", false, "Overwrite untracked files without prompting")
 
 	// Override Help method to generate dynamic help text with filtered flags.
@@ -139,7 +143,7 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 	defer closePlugins(outputPlugins)
 	defer closePlugins([]input.Plugin{inputPlugin})
 
-	executions := preparePluginExecutions(ctx, outputPlugins)
+	executions := preparePluginExecutions(ctx, outputPlugins, alternatePalette)
 	successCount := generateAndWriteFiles(executions, palette, alternatePalette, wallpaperPath, wallpaperRawPath)
 
 	if !generateDryRun {
