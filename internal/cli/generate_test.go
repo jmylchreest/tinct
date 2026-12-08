@@ -286,7 +286,7 @@ func TestGenerateReportsManagedOutput(t *testing.T) {
 case "$3" in
     theme.templates.enable_builtin_templates) echo true ;;
     theme.templates.builtin_ids) echo '["luciole"]' ;;
-    shell.greeter_sync.auto_sync) echo false ;;
+    shell.greeter_sync.auto_sync) echo "$TINCT_TEST_GREETER_AUTO_SYNC" ;;
     *) exit 1 ;;
 esac
 `
@@ -297,6 +297,7 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("TINCT_TEST_GREETER_AUTO_SYNC", "false")
 	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestGenerateReportsManagedOutput$")
 	out, err := cmd.CombinedOutput()
 	if err != nil || !bytes.Contains(out, []byte("Disable Luciole in Noctalia Settings")) {
@@ -308,4 +309,16 @@ esac
 	if _, err := os.Stat(filepath.Join(liveDir, "colors.toml")); !os.IsNotExist(err) {
 		t.Fatalf("expected managed palette to be skipped, stat returned %v", err)
 	}
+	t.Setenv("TINCT_TEST_GREETER_AUTO_SYNC", "true")
+	cmd = exec.CommandContext(t.Context(), exe, "-test.run=^TestGenerateReportsManagedOutput$")
+	out, err = cmd.CombinedOutput()
+	if err == nil || !bytes.Contains(out, []byte("no output plugins succeeded")) {
+		t.Fatalf("expected all outputs to skip, got %v: %s", err, out)
+	}
+	for _, reason := range []string{"Disable Luciole in Noctalia Settings", "Disable Auto-Sync Greeter"} {
+		if count := bytes.Count(out, []byte(reason)); count != 1 {
+			t.Errorf("expected one occurrence of %q, got %d: %s", reason, count, out)
+		}
+	}
+
 }

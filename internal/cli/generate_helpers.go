@@ -417,6 +417,7 @@ type pluginExecution struct {
 	plugin       output.Plugin
 	skip         bool
 	skipReason   string
+	skipReported bool
 	writtenFiles []string
 }
 
@@ -461,6 +462,15 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 // this column so a 30-plugin run stays scannable.
 const skipReasonIndent = "   "
 
+func (exec *pluginExecution) recordPreflightSkip(reason string) {
+	exec.skip = true
+	exec.skipReason = reason
+	if generateVerbose || slices.Contains(generateOutputs, exec.plugin.Name()) {
+		fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", exec.plugin.Name(), hooks.Indent(reason, skipReasonIndent))
+		exec.skipReported = true
+	}
+}
+
 // shouldSkipFromPreHook runs the pre-execute checks and determines if a
 // plugin should be skipped. It evaluates the declarative hooks.Spec first
 // (if the plugin implements hooks.Provider), then the optional imperative
@@ -481,11 +491,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 			return true
 		}
 		if skip {
-			if generateVerbose || slices.Contains(generateOutputs, plugin.Name()) {
-				fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", plugin.Name(), hooks.Indent(reason, skipReasonIndent))
-			}
-			exec.skip = true
-			exec.skipReason = reason
+			exec.recordPreflightSkip(reason)
 			return true
 		}
 	}
@@ -507,11 +513,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 	}
 
 	if skip {
-		if generateVerbose || slices.Contains(generateOutputs, plugin.Name()) {
-			fmt.Fprintf(os.Stderr, "⊘ Skipping %s: %s\n", plugin.Name(), hooks.Indent(reason, skipReasonIndent))
-		}
-		exec.skip = true
-		exec.skipReason = reason
+		exec.recordPreflightSkip(reason)
 		return true
 	}
 
@@ -747,7 +749,7 @@ func printGenerationSummary(successCount int, executions []pluginExecution) erro
 	// Collect failure reasons to help user understand what went wrong
 	var failureReasons []string
 	for _, exec := range executions {
-		if exec.skip && exec.skipReason != "" {
+		if exec.skip && !exec.skipReported && exec.skipReason != "" {
 			failureReasons = append(failureReasons, fmt.Sprintf("  %s: %s", exec.plugin.Name(), exec.skipReason))
 		}
 	}

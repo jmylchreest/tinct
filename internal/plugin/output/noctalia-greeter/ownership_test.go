@@ -66,7 +66,7 @@ func TestSyncedPalette(t *testing.T) {
 	if appearance.Scheme != "Synced" || appearance.ThemeMode != "light" || len(appearance.Palette) != 16 {
 		t.Fatalf("unexpected greeter appearance: %+v", appearance)
 	}
-	for _, key := range strings.Fields("primary on_primary secondary on_secondary tertiary on_tertiary error on_error surface on_surface surface_variant on_surface_variant outline shadow hover on_hover") {
+	for key := range strings.FieldsSeq("primary on_primary secondary on_secondary tertiary on_tertiary error on_error surface on_surface surface_variant on_surface_variant outline shadow hover on_hover") {
 		if appearance.Palette[key] == "" {
 			t.Errorf("missing palette colour %s", key)
 		}
