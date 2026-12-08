@@ -94,6 +94,10 @@
     "status": "planned",
     "validator": null
   },
+  "luciole": {
+    "status": "planned",
+    "validator": null
+  },
   "markdown": {
     "status": "planned",
     "validator": null
@@ -107,6 +111,10 @@
     "validator": null
   },
   "niri": {
+    "status": "planned",
+    "validator": null
+  },
+  "noctalia-greeter": {
     "status": "planned",
     "validator": null
   },
