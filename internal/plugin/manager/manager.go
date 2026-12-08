@@ -687,6 +687,17 @@ func (p *ExternalOutputPlugin) legacyEditor(m *plugin.Metadata) bool {
 
 func (p *ExternalOutputPlugin) plannedThemeDirs(m *plugin.Metadata) []string {
 	// Released editor plugins auto-detect all installations and do not implement Configure.
+	if m.ResolvedOutputDir == "" && len(m.ResolvedOutputDirs) == 0 {
+		// These released binaries resolve their own destinations and predate Configure.
+		switch {
+		case p.name == "awob" && m.DefaultOutputDir == "~/.config/awob/themes":
+			return []string{paths.AwobThemesDir("")}
+		case p.name == "ptyxis" && m.DefaultOutputDir == "~/.local/share/org.gnome.Ptyxis/palettes":
+			return resolvedDirs(paths.PtyxisPaletteDir(""))
+		case p.name == "spicetify" && m.DefaultOutputDir == "~/.config/spicetify/Themes/tinct":
+			return resolvedDirs(paths.SpicetifyThemeDir(""))
+		}
+	}
 	if p.legacyEditor(m) {
 		dirs, err := paths.EditorThemeDirs(p.name, true)
 		if err != nil {
@@ -700,25 +711,29 @@ func (p *ExternalOutputPlugin) plannedThemeDirs(m *plugin.Metadata) []string {
 	return []string{p.plannedThemeDir(m)}
 }
 
+func resolvedDirs(dir string, err error) []string {
+	if err != nil {
+		return nil
+	}
+	return []string{dir}
+}
+
 func (p *ExternalOutputPlugin) plannedThemeDir(m *plugin.Metadata) string {
-	dir := m.DefaultOutputDir
+	if override, ok := p.args["output-dir"].(string); ok && override != "" {
+		dir, err := paths.OutputDirArg(p.args)
+		if err != nil {
+			return ""
+		}
+		return dir
+	}
 	if m.ResolvedOutputDir != "" {
-		dir = m.ResolvedOutputDir
-	} else if p.name == "noctalia" && dir == "~/.config/noctalia/palettes" {
+		return m.ResolvedOutputDir
+	}
+	dir := m.DefaultOutputDir
+	if p.name == "noctalia" && dir == "~/.config/noctalia/palettes" {
 		// Released Noctalia plugins predate resolved_output_dir but honor NOCTALIA_CONFIG_HOME.
 		if root := paths.NoctaliaConfigDir(); root != "" {
 			dir = filepath.Join(root, "palettes")
-		}
-	}
-	if override, ok := p.args["output-dir"].(string); ok && override != "" {
-		dir = override
-		// CLI tilde paths are literal home-relative paths, even with a custom XDG root.
-		if dir == "~" || strings.HasPrefix(dir, "~/") {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return ""
-			}
-			dir = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(dir, "~"), "/"))
 		}
 	}
 	switch {

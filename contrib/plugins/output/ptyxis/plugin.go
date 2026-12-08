@@ -11,7 +11,7 @@ import (
 
 	"github.com/jmylchreest/tinct/pkg/colour"
 	tinctplugin "github.com/jmylchreest/tinct/pkg/plugin"
-	"github.com/jmylchreest/tinct/pkg/plugin/config"
+
 	"github.com/jmylchreest/tinct/pkg/plugin/hooks"
 	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	tincttemplate "github.com/jmylchreest/tinct/pkg/template"
@@ -22,16 +22,6 @@ import (
 var templatesFS embed.FS
 
 const (
-	// ptyxisAppID matches APP_ID in Ptyxis's meson build — the GNOME-style
-	// reverse-DNS application id used as the user-data subdirectory name.
-	// Ref: ptyxis_get_user_palettes_dir() in src/ptyxis-palette.c.
-	ptyxisAppID = "org.gnome.Ptyxis"
-
-	// ptyxisFlatpakID is the Flathub application id for Ptyxis. Inside the
-	// sandbox XDG_DATA_HOME maps to ~/.var/app/<flatpak-id>/data, so the
-	// host-visible palette dir is ~/.var/app/<flatpak-id>/data/<app-id>/palettes.
-	ptyxisFlatpakID = "app.devsuite.Ptyxis"
-
 	// paletteFilename is the filename written to the Ptyxis palette dir. The
 	// basename (minus .palette) becomes the palette id Ptyxis exposes.
 	paletteFilename = "tinct.palette"
@@ -45,61 +35,7 @@ type Plugin struct {
 	outputDir string
 }
 
-// nativeDataDir returns Ptyxis's user data dir for a native install:
-// $XDG_DATA_HOME/org.gnome.Ptyxis (default ~/.local/share/org.gnome.Ptyxis).
-func nativeDataDir() string {
-	return filepath.Join(paths.XDGDataDir(), ptyxisAppID)
-}
-
-// flatpakDataDir returns Ptyxis's user data dir as visible from the host
-// when Ptyxis is installed via Flatpak.
-func flatpakDataDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("failed to get home directory: %w", err)
-	}
-	return filepath.Join(home, ".var", "app", ptyxisFlatpakID, "data", ptyxisAppID), nil
-}
-
-// detectPalettesDir picks the right palettes dir for the user's install:
-// Flatpak host-visible path if Ptyxis is only installed via Flatpak,
-// otherwise the native XDG_DATA_HOME path. Returns the directory plus a
-// best-effort install type ("native" / "flatpak" / "") used by PreExecute.
-func detectPalettesDir() (palettesDir, installType string, err error) {
-	flatpakData, ferr := flatpakDataDir()
-	if ferr != nil {
-		return "", "", ferr
-	}
-
-	switch appdetect.GetInstallationType([]string{"ptyxis"}, []string{nativeDataDir(), flatpakData}) {
-	case "flatpak":
-		return filepath.Join(flatpakData, "palettes"), "flatpak", nil
-	case "native", "directory":
-		return filepath.Join(nativeDataDir(), "palettes"), "native", nil
-	}
-	return "", "", nil
-}
-
-// resolveOutputDir returns the effective output directory.
-//
-// Resolution order: --output-dir flag → TINCT_PLUGIN_PTYXIS_OUTPUT_DIR
-// env var → auto-detected install path → native fallback.
-func (p *Plugin) resolveOutputDir() (string, error) {
-	if p.outputDir != "" {
-		return p.outputDir, nil
-	}
-	if env := os.Getenv(config.EnvName("ptyxis", "output_dir")); env != "" {
-		return env, nil
-	}
-	dir, _, err := detectPalettesDir()
-	if err != nil {
-		return "", err
-	}
-	if dir != "" {
-		return dir, nil
-	}
-	return filepath.Join(nativeDataDir(), "palettes"), nil
-}
+func (p *Plugin) resolveOutputDir() (string, error) { return paths.PtyxisPaletteDir(p.outputDir) }
 
 // Generate creates a Ptyxis palette file from the protocol palette data.
 //
@@ -224,11 +160,11 @@ func (p *Plugin) writePaletteFile(content []byte) (map[string][]byte, error) {
 // PreExecute checks if Ptyxis is installed (binary on PATH or palette dir
 // exists either natively or under the Flatpak host-visible path).
 func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err error) {
-	flatpakData, ferr := flatpakDataDir()
+	flatpakData, ferr := paths.PtyxisFlatpakDataDir()
 	if ferr != nil {
 		return true, "cannot determine home directory", nil
 	}
-	if !appdetect.IsPresentAny([]string{"ptyxis"}, []string{nativeDataDir(), flatpakData}) {
+	if !appdetect.IsPresentAny([]string{"ptyxis"}, []string{paths.PtyxisNativeDataDir(), flatpakData}) {
 		return true, "Ptyxis terminal is not installed", nil
 	}
 	return false, "", nil
@@ -266,6 +202,10 @@ func (l *stdLogger) Printf(format string, args ...any) {
 // against runtime reality. Keep these fields in sync with what the plugin
 // actually does.
 func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
+	dir, err := p.resolveOutputDir()
+	if err != nil {
+		dir = ""
+	}
 	return tinctplugin.PluginInfo{
 		Name:            "ptyxis",
 		Type:            "output",
@@ -277,10 +217,11 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 			// Ptyxis detection covers both the native `ptyxis` binary
 			// and the Flatpak install (~/.var/app/app.devsuite.Ptyxis).
 			// Either suffices, so neither is strictly required on PATH.
-			OptionalBinaries: []string{"ptyxis"},
-			DefaultOutputDir: "~/.local/share/org.gnome.Ptyxis/palettes",
-			GeneratedFiles:   []string{"tinct.palette"},
-			Pattern:          "single-file",
+			OptionalBinaries:  []string{"ptyxis"},
+			ResolvedOutputDir: dir,
+			DefaultOutputDir:  "~/.local/share/org.gnome.Ptyxis/palettes",
+			GeneratedFiles:    []string{"tinct.palette"},
+			Pattern:           "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				// PtyxisUserPalettes watches its palette dir via
 				// GFileMonitor; new palettes appear live. The user
@@ -335,4 +276,14 @@ func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.Them
 		WallpaperPath: "",
 		ThemeName:     "Tinct",
 	}
+}
+
+// Configure applies the host's explicit destination before generation.
+func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	dir, err := paths.OutputDirArg(req.Args)
+	if err != nil {
+		return err
+	}
+	p.outputDir = dir
+	return nil
 }

@@ -466,3 +466,42 @@ func checkEditorPlans(t *testing.T, p *ExternalOutputPlugin, m *sdk.Metadata, na
 		}
 	}
 }
+
+func TestReleasedPalettePluginDestinations(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	awob := t.TempDir()
+	ptyxis := t.TempDir()
+	t.Setenv("TINCT_PLUGIN_AWOB_OUTPUT_DIR", awob)
+	t.Setenv("TINCT_PLUGIN_PTYXIS_OUTPUT_DIR", ptyxis)
+	for _, tc := range []struct{ name, documented, actual, file string }{
+		{"awob", "~/.config/awob/themes", awob, "_palettes/tinct.kdl"},
+		{"ptyxis", "~/.local/share/org.gnome.Ptyxis/palettes", ptyxis, "tinct.palette"},
+		{"spicetify", "~/.config/spicetify/Themes/tinct", filepath.Join(home, ".config", "spicetify", "Themes", "tinct"), "color.ini"},
+	} {
+		p := NewExternalOutputPlugin(tc.name, "", "")
+		p.themeMetadata = &sdk.Metadata{DefaultOutputDir: tc.documented, GeneratedFiles: []string{tc.file}}
+		p.SetArgs(map[string]any{"output-dir": t.TempDir()}) // These older plugins ignore Configure.
+		if got := p.PlannedThemeFiles(); !slices.Equal(got, []string{filepath.Join(tc.actual, tc.file)}) {
+			t.Errorf("%s planned %v", tc.name, got)
+		}
+	}
+}
+func TestReleasedFlatpakPtyxisDestination(t *testing.T) {
+	home := t.TempDir()
+	bin := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", bin)
+	t.Setenv("TINCT_PLUGIN_PTYXIS_OUTPUT_DIR", "")
+	if err := os.WriteFile(filepath.Join(bin, "flatpak"), []byte("#!/bin/sh\necho app.devsuite.Ptyxis\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := NewExternalOutputPlugin("ptyxis", "", "")
+	p.themeMetadata = &sdk.Metadata{DefaultOutputDir: "~/.local/share/org.gnome.Ptyxis/palettes", GeneratedFiles: []string{"tinct.palette"}}
+	want := filepath.Join(home, ".var", "app", "app.devsuite.Ptyxis", "data", "org.gnome.Ptyxis", "palettes", "tinct.palette")
+	if got := p.PlannedThemeFiles(); !slices.Equal(got, []string{want}) {
+		t.Fatalf("got %v want %s", got, want)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	"os"
 	"path/filepath"
 	"text/template"
@@ -31,17 +32,6 @@ type Plugin struct {
 	outputDir string
 }
 
-// defaultOutputDir returns the spicetify theme directory under the user's
-// home: ~/.config/spicetify/Themes/tinct. Spicetify expects color.ini to
-// live inside a per-theme subdirectory under Themes/.
-func defaultOutputDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("failed to get home directory: %w", err)
-	}
-	return filepath.Join(home, ".config", "spicetify", "Themes", "tinct"), nil
-}
-
 // Generate creates a Spicetify color.ini file from the palette data.
 func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
 	tmpl, err := p.loadTemplate(palette.Verbose)
@@ -56,13 +46,9 @@ func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (m
 		return nil, fmt.Errorf("failed to execute template: %w", err)
 	}
 
-	outputDir := p.outputDir
-	if outputDir == "" {
-		def, err := defaultOutputDir()
-		if err != nil {
-			return nil, err
-		}
-		outputDir = def
+	outputDir, err := paths.SpicetifyThemeDir(p.outputDir)
+	if err != nil {
+		return nil, err
 	}
 
 	// Spicetify expects Themes/<name>/ to exist with color.ini inside.
@@ -154,6 +140,10 @@ func (l *stdLogger) Printf(format string, args ...any) {
 // against runtime reality. Keep these fields in sync with what the plugin
 // actually does.
 func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
+	dir, err := paths.SpicetifyThemeDir(p.outputDir)
+	if err != nil {
+		dir = ""
+	}
 	return tinctplugin.PluginInfo{
 		Name:            "spicetify",
 		Type:            "output",
@@ -164,10 +154,11 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 		Metadata: &tinctplugin.Metadata{
 			// spicetify CLI is mandatory — without it the generated
 			// files cannot be applied to Spotify.
-			RequiredBinaries: []string{"spicetify"},
-			DefaultOutputDir: "~/.config/spicetify/Themes/tinct",
-			GeneratedFiles:   []string{"color.ini"},
-			Pattern:          "single-file",
+			RequiredBinaries:  []string{"spicetify"},
+			ResolvedOutputDir: dir,
+			DefaultOutputDir:  "~/.config/spicetify/Themes/tinct",
+			GeneratedFiles:    []string{"color.ini"},
+			Pattern:           "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				// No automatic reload: applying the theme requires
 				// Spotify to be closed and mutates the installed app
@@ -226,4 +217,14 @@ func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.Them
 		WallpaperPath: "",
 		ThemeName:     "Tinct",
 	}
+}
+
+// Configure applies the host's explicit destination before generation.
+func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	dir, err := paths.OutputDirArg(req.Args)
+	if err != nil {
+		return err
+	}
+	p.outputDir = dir
+	return nil
 }
