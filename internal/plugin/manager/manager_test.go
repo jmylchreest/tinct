@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -406,4 +407,62 @@ func TestPlannedNoctaliaPalette(t *testing.T) {
 	override := t.TempDir()
 	p.SetArgs(map[string]any{"output-dir": override})
 	check(override)
+}
+
+func TestEditorPreflightDestinations(t *testing.T) {
+	for _, name := range []string{"zed", "opencode"} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			xdg := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("XDG_CONFIG_HOME", xdg)
+			secondary := filepath.Join(xdg, name)
+			if name == "zed" {
+				secondary = filepath.Join(home, ".var", "app", "dev.zed.Zed", "config", "zed")
+			}
+			if err := os.MkdirAll(secondary, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			p := NewExternalOutputPlugin(name, "", "")
+			m := &sdk.Metadata{DefaultOutputDir: "~/.config/" + name + "/themes", GeneratedFiles: []string{"tinct.json"}}
+			p.themeMetadata = m
+			secondFile := filepath.Join(secondary, "themes", "tinct.json")
+			if files := p.PlannedThemeFiles(); !slices.Equal(files, []string{secondFile}) {
+				t.Fatalf("single installation: %v", files)
+			}
+			native := filepath.Join(home, ".config", name)
+			if err := os.MkdirAll(native, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			checkEditorPlans(t, p, m, name, native, secondary)
+			override := t.TempDir()
+			p.SetAlternatePalette(nil)
+			p.SetArgs(map[string]any{"output-dir": override})
+			if files := p.PlannedThemeFiles(); !slices.Equal(files, []string{filepath.Join(override, "tinct.json")}) {
+				t.Fatalf("override: %v", files)
+			}
+		})
+	}
+}
+
+func checkEditorPlans(t *testing.T, p *ExternalOutputPlugin, m *sdk.Metadata, name, native, secondary string) {
+	t.Helper()
+	for _, modern := range []bool{false, true} {
+		if modern {
+			m.ResolvedOutputDirs = []string{filepath.Join(native, "themes"), filepath.Join(secondary, "themes")}
+			if name == "opencode" {
+				m.AlternateGeneratedFiles = map[string][]string{"light": {"tinct-light.json"}}
+			}
+		}
+		p.SetAlternatePalette(&colour.CategorisedPalette{ThemeType: colour.ThemeLight})
+		files := p.PlannedThemeFiles()
+		for _, dir := range []string{native, secondary} {
+			if !slices.Contains(files, filepath.Join(dir, "themes", "tinct.json")) {
+				t.Fatalf("missing destination for %s: %v", dir, files)
+			}
+			if name == "opencode" && !slices.Contains(files, filepath.Join(dir, "themes", "tinct-light.json")) {
+				t.Fatalf("missing alternate: %v", files)
+			}
+		}
+	}
 }

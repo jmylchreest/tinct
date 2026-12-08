@@ -34,6 +34,11 @@ type PluginInfo struct {
 // via --plugin-info so README frontmatter can be diffed against
 // runtime reality by the tinct-check-readmes tool.
 type Metadata struct {
+	// ResolvedOutputDirs lists all runtime destinations before explicit CLI overrides.
+	ResolvedOutputDirs []string `json:"resolved_output_dirs,omitempty"`
+	// AlternateGeneratedFiles lists additional files written for each alternate theme type.
+	AlternateGeneratedFiles map[string][]string `json:"alternate_generated_files,omitempty"`
+
 	// ResolvedOutputDir is the runtime destination before explicit CLI overrides.
 	ResolvedOutputDir string          `json:"resolved_output_dir,omitempty"`
 	ThemeTargets      []string        `json:"theme_targets,omitempty"`

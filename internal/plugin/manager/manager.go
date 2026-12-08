@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -659,17 +660,44 @@ func (p *ExternalOutputPlugin) PlannedThemeFiles() []string {
 	if m == nil {
 		return nil
 	}
-	dir := p.plannedThemeDir(m)
-	if dir == "" {
-		return nil
+	dirs := p.plannedThemeDirs(m)
+	names := m.GeneratedFiles
+	if p.alternatePalette != nil {
+		kind := p.alternatePalette.ThemeType.String()
+		additional := m.AlternateGeneratedFiles[kind]
+		if p.legacyEditor(m) && p.name == "opencode" {
+			additional = []string{"tinct-" + kind + ".json"}
+		}
+		names = append(slices.Clone(names), additional...)
 	}
 	var files []string
-	for _, name := range m.GeneratedFiles {
-		if filepath.IsLocal(name) {
-			files = append(files, filepath.Join(dir, name))
+	for _, dir := range dirs {
+		for _, name := range names {
+			if dir != "" && filepath.IsLocal(name) {
+				files = append(files, filepath.Join(dir, name))
+			}
 		}
 	}
 	return files
+}
+
+func (p *ExternalOutputPlugin) legacyEditor(m *plugin.Metadata) bool {
+	return len(m.ResolvedOutputDirs) == 0 && m.ResolvedOutputDir == "" && (p.name == "zed" || p.name == "opencode") && m.DefaultOutputDir == "~/.config/"+p.name+"/themes"
+}
+
+func (p *ExternalOutputPlugin) plannedThemeDirs(m *plugin.Metadata) []string {
+	// Released editor plugins auto-detect all installations and do not implement Configure.
+	if p.legacyEditor(m) {
+		dirs, err := paths.EditorThemeDirs(p.name, true)
+		if err != nil {
+			return nil
+		}
+		return dirs
+	}
+	if override, ok := p.args["output-dir"].(string); (!ok || override == "") && len(m.ResolvedOutputDirs) > 0 {
+		return m.ResolvedOutputDirs
+	}
+	return []string{p.plannedThemeDir(m)}
 }
 
 func (p *ExternalOutputPlugin) plannedThemeDir(m *plugin.Metadata) string {

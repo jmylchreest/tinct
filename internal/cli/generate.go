@@ -143,7 +143,7 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 	defer closePlugins(outputPlugins)
 	defer closePlugins([]input.Plugin{inputPlugin})
 
-	executions := preparePluginExecutions(ctx, outputPlugins)
+	executions := preparePluginExecutions(ctx, outputPlugins, alternatePalette)
 	successCount := generateAndWriteFiles(executions, palette, alternatePalette, wallpaperPath, wallpaperRawPath)
 
 	if !generateDryRun {

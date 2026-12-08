@@ -429,7 +429,7 @@ type pluginExecution struct {
 }
 
 // preparePluginExecutions validates plugins and runs pre-execute hooks.
-func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []pluginExecution {
+func preparePluginExecutions(ctx context.Context, plugins []output.Plugin, alternatePalette *colour.CategorisedPalette) []pluginExecution {
 	executions := make([]pluginExecution, 0, len(plugins))
 
 	observations, err := thememanager.Discover(ctx, thememanager.Noctalia{}, thememanager.Matugen{Config: generateMatugenConfig})
@@ -463,6 +463,9 @@ func preparePluginExecutions(ctx context.Context, plugins []output.Plugin) []plu
 			continue
 		}
 
+		if ext, ok := plugin.(*manager.ExternalOutputPlugin); ok {
+			ext.SetAlternatePalette(alternatePalette)
+		}
 		var planned []string
 		if p, ok := plugin.(interface{ PlannedThemeFiles() []string }); ok {
 			planned = p.PlannedThemeFiles()
@@ -628,13 +631,6 @@ func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *c
 	} else {
 		// Standard single-theme generation
 		themeData := colour.NewThemeData(palette, wallpaperPath, wallpaperRawPath, "")
-
-		// If this is an external plugin and we have an alternate palette, set it
-		if alternatePalette != nil {
-			if extPlugin, ok := plugin.(*manager.ExternalOutputPlugin); ok {
-				extPlugin.SetAlternatePalette(alternatePalette)
-			}
-		}
 
 		// Generate files.
 		files, err = plugin.Generate(themeData)
