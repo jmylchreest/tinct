@@ -1,0 +1,21 @@
+[appearance]
+scheme = "Synced"
+theme_mode = "{{themeType .}}"
+
+[appearance.palette]
+primary = "{{ get . "accent1" | hex }}"
+on_primary = "{{ get . "onAccent1" | hex }}"
+secondary = "{{ get . "accent2" | hex }}"
+on_secondary = "{{ get . "onAccent2" | hex }}"
+tertiary = "{{ get . "accent3" | hex }}"
+on_tertiary = "{{ get . "onAccent3" | hex }}"
+error = "{{ get . "danger" | hex }}"
+on_error = "{{ get . "onDanger" | hex }}"
+surface = "{{ get . "surface" | hex }}"
+on_surface = "{{ get . "onSurface" | hex }}"
+surface_variant = "{{ get . "surfaceVariant" | hex }}"
+on_surface_variant = "{{ get . "onSurfaceVariant" | hex }}"
+outline = "{{ get . "outline" | hex }}"
+shadow = "{{ get . "shadow" | hex }}"
+hover = "{{ get . "accent4" | hex }}"
+on_hover = "{{ get . "onAccent4" | hex }}"

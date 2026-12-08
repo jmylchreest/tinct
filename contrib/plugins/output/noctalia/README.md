@@ -172,15 +172,6 @@ Detection is by config directory: the plugin declares `~/.config/noctalia` (or `
 - [niri](../../../../internal/plugin/output/niri/README.md) — compositor colours for the niri scrollable-tiling WM.
 - [fuzzel](../../../../internal/plugin/output/fuzzel/README.md) — launcher commonly paired with these shells.
 
-## Theme the login screen
+## Luciole and the login screen
 
-With the Tinct custom palette selected in a running Noctalia v5 session and
-Noctalia Greeter installed, add `--noctalia.sync-greeter=true` to your
-`tinct generate` command. The plugin reloads the palette, then asks the shell
-to sync its active appearance, including wallpaper and monitor layout. Sync
-can prompt for administrator authentication. Select **Synced** in the greeter
-to use the copied colours.
-
-If you already use **Auto-Sync Greeter** in Noctalia’s security settings,
-leave the flag off so the shell schedules the sync itself.
-See the [Noctalia Greeter sync guide](https://docs.noctalia.dev/greeter/sync/).
+Enable Luciole under **Settings → Templates** to have Noctalia render its palette from the shell theme. Enable **Settings → Security → Noctalia Greeter → Auto-Sync Greeter** to copy the shell appearance to the login screen. For independent palettes, select the built-in Tinct outputs `luciole` and `noctalia-greeter`. Each reports which setting to disable if Noctalia manages its colours.

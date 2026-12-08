@@ -1,0 +1,36 @@
+{{define "roles" -}}
+primary = "{{ get . "accent1" | hex }}"
+on_primary = "{{ get . "onAccent1" | hex }}"
+primary_container = "{{ get . "accent1Muted" | hex }}"
+on_primary_container = "{{ get . "foreground" | hex }}"
+secondary = "{{ get . "accent2" | hex }}"
+on_secondary = "{{ get . "onAccent2" | hex }}"
+secondary_container = "{{ get . "accent2Muted" | hex }}"
+on_secondary_container = "{{ get . "foreground" | hex }}"
+tertiary = "{{ get . "accent3" | hex }}"
+on_tertiary = "{{ get . "onAccent3" | hex }}"
+tertiary_container = "{{ get . "accent3Muted" | hex }}"
+on_tertiary_container = "{{ get . "foreground" | hex }}"
+error = "{{ get . "danger" | hex }}"
+on_error = "{{ get . "onDanger" | hex }}"
+error_container = "{{ get . "danger" | hex }}"
+on_error_container = "{{ get . "onDanger" | hex }}"
+surface = "{{ get . "surface" | hex }}"
+surface_container_low = "{{ get . "surfaceContainerLow" | hex }}"
+surface_container = "{{ get . "surfaceContainer" | hex }}"
+surface_container_high = "{{ get . "surfaceContainerHigh" | hex }}"
+surface_container_highest = "{{ get . "surfaceContainerHighest" | hex }}"
+on_surface = "{{ get . "onSurface" | hex }}"
+on_surface_variant = "{{ get . "onSurfaceVariant" | hex }}"
+outline_variant = "{{ get . "outlineVariant" | hex }}"
+hover = "{{ get . "accent4" | hex }}"
+on_hover = "{{ get . "onAccent4" | hex }}"
+shadow = "{{ get . "shadow" | hex }}"
+scrim = "{{ get . "scrim" | hex }}"
+{{end -}}
+[colors]
+{{template "roles" .Primary}}
+[{{themeType .Primary}}]
+{{template "roles" .Primary}}{{with .Alternate}}
+[{{themeType .}}]
+{{template "roles" .}}{{end}}
