@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jmylchreest/tinct/internal/colour"
 	"github.com/jmylchreest/tinct/internal/plugin/manager"
+	"github.com/jmylchreest/tinct/internal/plugin/output/kitty"
 	plugintest "github.com/jmylchreest/tinct/internal/plugin/output/shared/testing"
 )
 
@@ -58,4 +60,27 @@ func TestOutputDiagnosticsPreserveGeneratedFiles(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestKittyVerboseTemplateDiagnostic(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	p := kitty.New()
+	var logs bytes.Buffer
+	execution := pluginExecution{plugin: p, nameWidth: len(p.Name())}
+	p.SetLogWriter(&pluginLogWriter{out: &logs, prefix: execution.rowPrefix("Log")})
+	p.SetVerbose(true)
+	theme := colour.NewThemeData(plugintest.CreateTestPalette(colour.ThemeDark), "", "", "")
+	files, err := p.Generate(theme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files["tinct.conf"]) == 0 {
+		t.Fatal("expected a rendered tinct.conf")
+	}
+	for line := range strings.SplitSeq(logs.String(), "\n") {
+		if strings.Join(strings.Fields(line), " ") == "Log kitty Using default embedded template: tinct.conf.tmpl" {
+			return
+		}
+	}
+	t.Fatalf("missing labelled Kitty template-load diagnostic in %q", logs.String())
 }
