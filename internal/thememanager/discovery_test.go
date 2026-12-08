@@ -18,7 +18,7 @@ func TestDiscoverNoctalia(t *testing.T) {
 [ "$1 $2" = 'msg config-get' ] || exit 1
 case "$3" in
  theme.templates.enable_builtin_templates) echo true ;;
- theme.templates.builtin_ids) echo '["luciole","qt","kcolorscheme"]' ;;
+ theme.templates.builtin_ids) echo "[ 'luciole', 'qt', 'kcolorscheme' ]" ;;
  theme.templates.enable_community_templates) echo "$COMMUNITY" ;;
  theme.templates.community_ids) echo '["some-external-app"]' ;;
  *) exit 1 ;;

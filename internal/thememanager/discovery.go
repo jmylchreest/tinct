@@ -2,7 +2,7 @@ package thememanager
 
 import (
 	"context"
-	"encoding/json"
+
 	"errors"
 	"fmt"
 	"maps"
@@ -82,22 +82,30 @@ func (Noctalia) Detect(context.Context) (bool, error) {
 	_, err := exec.LookPath("noctalia")
 	return err == nil, nil
 }
+
+// config-get prints TOML values, including single-quoted template IDs.
+func noctaliaValue[T bool | []string](ctx context.Context, key string, dest *T) error {
+	b, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", key).Output()
+	if err != nil {
+		return fmt.Errorf("%s: %w", key, err)
+	}
+	var result struct{ Value T }
+	if _, err = toml.Decode("value = "+string(b), &result); err != nil {
+		return fmt.Errorf("%s: %w", key, err)
+	}
+	*dest = result.Value
+	return nil
+}
+
 func (Noctalia) ListManaged(ctx context.Context) ([]ManagedTarget, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	get := func(key string, v any) error {
-		b, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", key).Output()
-		if err != nil {
-			return fmt.Errorf("%s: %w", key, err)
-		}
-		return json.Unmarshal(b, v)
-	}
 	var out []ManagedTarget
 	var errs []error
 	aliases := map[string][]string{"qt": {"qt5", "qt6"}, "kcolorscheme": {"kde-plasma"}, "lazyvim": {"neovim"}, "spicetify-noctalia": {"spicetify"}}
 	for _, group := range []string{"builtin", "community"} {
 		var enabled bool
-		if err := get("theme.templates.enable_"+group+"_templates", &enabled); err != nil {
+		if err := noctaliaValue(ctx, "theme.templates.enable_"+group+"_templates", &enabled); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -105,7 +113,7 @@ func (Noctalia) ListManaged(ctx context.Context) ([]ManagedTarget, error) {
 			continue
 		}
 		var ids []string
-		if err := get("theme.templates."+group+"_ids", &ids); err != nil {
+		if err := noctaliaValue(ctx, "theme.templates."+group+"_ids", &ids); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -126,7 +134,7 @@ func (Noctalia) ListManaged(ctx context.Context) ([]ManagedTarget, error) {
 		}
 	}
 	var greeter bool
-	if err := get("shell.greeter_sync.auto_sync", &greeter); err != nil {
+	if err := noctaliaValue(ctx, "shell.greeter_sync.auto_sync", &greeter); err != nil {
 		errs = append(errs, err)
 	} else if greeter {
 		out = append(out, ManagedTarget{SourceID: "greeter auto-sync", TargetID: "noctalia-greeter", Hint: "Disable Auto-Sync Greeter in Noctalia Settings."})
