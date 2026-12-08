@@ -49,8 +49,8 @@ fi
 echo 'Verified separate preview and shared live palette with real Tinct and Matugen.'
 
 tinct generate -i image -p /fixture.jpg -o luciole --skip-managed all >/tmp/report 2>&1
-grep -F 'Skipping luciole: Matugen manages template my_colours' /tmp/report
+grep -E 'Skipped +luciole +Matugen manages template my_colours' /tmp/report
 cmp "$palette" "$preview"
 tinct generate -i image -p /fixture.jpg -o luciole --force >/tmp/report 2>&1
-grep -F '(continuing)' /tmp/report
+grep -E 'Continuing +luciole +Matugen manages template my_colours' /tmp/report
 cmp "$palette" /tmp/tinct-palette
