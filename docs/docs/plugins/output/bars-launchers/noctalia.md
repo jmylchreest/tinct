@@ -172,3 +172,16 @@ Detection is by config directory: the plugin declares `~/.config/noctalia` (or `
 - [waybar](./waybar.md) — status bar with a similar role; pair either with niri/Hyprland.
 - [niri](../desktop/niri.md) — compositor colours for the niri scrollable-tiling WM.
 - [fuzzel](./fuzzel.md) — launcher commonly paired with these shells.
+
+## Theme the login screen
+
+With the Tinct custom palette selected in a running Noctalia v5 session and
+Noctalia Greeter installed, add `--noctalia.sync-greeter=true` to your
+`tinct generate` command. The plugin reloads the palette, then asks the shell
+to sync its active appearance, including wallpaper and monitor layout. Sync
+can prompt for administrator authentication. Select **Synced** in the greeter
+to use the copied colours.
+
+If you already use **Auto-Sync Greeter** in Noctalia’s security settings,
+leave the flag off so the shell schedules the sync itself.
+See the [Noctalia Greeter sync guide](https://docs.noctalia.dev/greeter/sync/).

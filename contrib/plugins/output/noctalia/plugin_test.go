@@ -453,3 +453,39 @@ func TestHooksDeclaresNoReloadVerb(t *testing.T) {
 		t.Errorf("Hooks declares a reload verb (%+v); PostExecute already reloads", spec.Reload)
 	}
 }
+
+func TestGreeterSyncReloadsBeforeSyncAndStopsOnFailure(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	log := filepath.Join(dir, "calls")
+	t.Setenv("CALLS", log)
+	script := "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\n[ \"$2\" != \"$FAIL\" ]\n"
+	if err := os.WriteFile(filepath.Join(dir, "noctalia"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	p := &Plugin{paletteUnchanged: true}
+	if err := p.Configure(tinctplugin.ConfigureRequest{Args: map[string]any{"sync-greeter": "true"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, fail := range []string{"", "config-reload", "greeter-sync"} {
+		t.Setenv("FAIL", fail)
+		if err := os.WriteFile(log, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := p.PostExecute(context.Background(), []string{"tinct.json"})
+		if (err != nil) != (fail != "") {
+			t.Fatalf("failure at %q: %v", fail, err)
+		}
+		calls, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "msg config-reload\n"
+		if fail != "config-reload" {
+			want += "msg greeter-sync\n"
+		}
+		if string(calls) != want {
+			t.Fatalf("calls %q, want %q", calls, want)
+		}
+	}
+}

@@ -45,10 +45,11 @@ func reloadCommand() []string {
 // desktop. The schema is a JSON object with `dark` and `light` variants,
 // each carrying 16 Material-3 roles plus a terminal colour block.
 type Plugin struct {
-	version   string
-	commit    string
-	date      string
-	outputDir string
+	version     string
+	commit      string
+	date        string
+	outputDir   string
+	syncGreeter bool
 
 	// paletteUnchanged records that Generate rendered a palette byte-
 	// identical to the one already on disk, so PostExecute can skip the
@@ -93,6 +94,14 @@ func noctaliaConfigDir() string {
 //
 // Implements tinctplugin.Configurable (protocol 0.3.0+).
 func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	switch value := req.Args["sync-greeter"].(type) {
+	case bool:
+		p.syncGreeter = value
+	case string:
+		p.syncGreeter = value == "true"
+	default:
+		p.syncGreeter = false
+	}
 	if dir, ok := req.Args["output-dir"].(string); ok && dir != "" {
 		p.outputDir = expandTilde(dir)
 	}
@@ -292,10 +301,23 @@ func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err er
 // to an external plugin. The host still bounds the call —
 // runPostExecutionHooks gives PostExecute a 10s context.
 //
-// Failure is deliberately silent: Noctalia may simply not be running,
+// For ordinary shell-only reloads, failure is deliberately silent: Noctalia may simply not be running,
 // which is not worth failing a generate over.
 func (p *Plugin) PostExecute(ctx context.Context, files []string) error {
-	if len(files) == 0 || p.paletteUnchanged {
+	if len(files) == 0 {
+		return nil
+	}
+	if p.syncGreeter {
+		// Reload even on a retry: the previous run may have written the
+		// palette successfully while the shell was unavailable.
+		for _, action := range []string{"config-reload", "greeter-sync"} {
+			if out, err := exec.CommandContext(ctx, noctaliaBinary, "msg", action).CombinedOutput(); err != nil {
+				return fmt.Errorf("noctalia msg %s: %w: %s", action, err, strings.TrimSpace(string(out)))
+			}
+		}
+		return nil
+	}
+	if p.paletteUnchanged {
 		return nil
 	}
 	if _, err := exec.LookPath(noctaliaBinary); err != nil {
@@ -395,6 +417,12 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 // GetFlagHelp returns help for plugin-specific flags.
 func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 	return []tinctplugin.FlagHelp{
+		{
+			Name:        "sync-greeter",
+			Type:        "bool",
+			Default:     "false",
+			Description: "Sync the active Noctalia appearance to Noctalia Greeter after reloading",
+		},
 		{
 			Name:        "output-dir",
 			Shorthand:   "o",
