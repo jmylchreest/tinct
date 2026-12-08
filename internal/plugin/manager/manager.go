@@ -47,10 +47,12 @@ import (
 	"github.com/jmylchreest/tinct/internal/plugin/output/kitty"
 	"github.com/jmylchreest/tinct/internal/plugin/output/konsole"
 	"github.com/jmylchreest/tinct/internal/plugin/output/libadwaita"
+	"github.com/jmylchreest/tinct/internal/plugin/output/luciole"
 	markdownout "github.com/jmylchreest/tinct/internal/plugin/output/markdown"
 	"github.com/jmylchreest/tinct/internal/plugin/output/mc"
 	"github.com/jmylchreest/tinct/internal/plugin/output/neovim"
 	"github.com/jmylchreest/tinct/internal/plugin/output/niri"
+	noctaliagreeter "github.com/jmylchreest/tinct/internal/plugin/output/noctalia-greeter"
 	"github.com/jmylchreest/tinct/internal/plugin/output/qt5"
 	"github.com/jmylchreest/tinct/internal/plugin/output/qt6"
 	"github.com/jmylchreest/tinct/internal/plugin/output/rofi"
@@ -135,6 +137,8 @@ func (m *Manager) registerBuiltinPlugins() {
 	m.outputRegistry.Register(dunst.New())
 	m.outputRegistry.Register(foot.New())
 	m.outputRegistry.Register(fuzzel.New())
+	m.outputRegistry.Register(luciole.New())
+	m.outputRegistry.Register(noctaliagreeter.New())
 	m.outputRegistry.Register(ghostty.New())
 	m.outputRegistry.Register(gnomeshell.New())
 	m.outputRegistry.Register(gtk3.New())

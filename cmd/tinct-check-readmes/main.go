@@ -66,10 +66,12 @@ import (
 	"github.com/jmylchreest/tinct/internal/plugin/output/kitty"
 	"github.com/jmylchreest/tinct/internal/plugin/output/konsole"
 	"github.com/jmylchreest/tinct/internal/plugin/output/libadwaita"
+	"github.com/jmylchreest/tinct/internal/plugin/output/luciole"
 	markdownout "github.com/jmylchreest/tinct/internal/plugin/output/markdown"
 	"github.com/jmylchreest/tinct/internal/plugin/output/mc"
 	"github.com/jmylchreest/tinct/internal/plugin/output/neovim"
 	"github.com/jmylchreest/tinct/internal/plugin/output/niri"
+	noctaliagreeter "github.com/jmylchreest/tinct/internal/plugin/output/noctalia-greeter"
 	"github.com/jmylchreest/tinct/internal/plugin/output/qt5"
 	"github.com/jmylchreest/tinct/internal/plugin/output/qt6"
 	"github.com/jmylchreest/tinct/internal/plugin/output/rofi"
@@ -100,7 +102,7 @@ const (
 func builtinRegistry() []output.Plugin {
 	return []output.Plugin{
 		alacritty.New(), awww.New(), btop.New(), dunst.New(),
-		foot.New(), fuzzel.New(), ghostty.New(), gnomeshell.New(),
+		foot.New(), fuzzel.New(), luciole.New(), noctaliagreeter.New(), ghostty.New(), gnomeshell.New(),
 		gtk3.New(), gtk4.New(), helix.New(), histui.New(),
 		hyprland.New(), hyprlock.New(),
 		hyprpaper.New(), kdeplasma.New(), kitty.New(), konsole.New(),

@@ -50,7 +50,9 @@ tinct plugins add ./tinct-plugin-noctalia
 tinct generate -i image -p ~/Pictures/wallpaper.jpg -o noctalia
 ```
 
-Then point Noctalia at the generated palette **once** (see [Integration](#integration)).
+In **Noctalia v5 Settings**, choose **Custom** as the palette source, then select **tinct**. To check the selection, run `noctalia msg color-scheme-get`. It should print `custom tinct`.
+
+**Shell Theme Mode** controls the shell’s light or dark appearance. **Sync App Color Scheme** shares the light/dark preference with apps. Either setting works with the Tinct palette.
 
 ## Generated files
 
@@ -172,3 +174,7 @@ Detection is by config directory: the plugin declares `~/.config/noctalia` (or `
 - [waybar](./waybar.md) — status bar with a similar role; pair either with niri/Hyprland.
 - [niri](../desktop/niri.md) — compositor colours for the niri scrollable-tiling WM.
 - [fuzzel](./fuzzel.md) — launcher commonly paired with these shells.
+
+## Luciole and the login screen
+
+Enable Luciole under **Settings → Templates** to have Noctalia render its palette from the shell theme. Enable **Settings → Lock Screen → Greeter → Auto-Sync Greeter** to copy the shell appearance to the login screen. For independent palettes, select the built-in Tinct outputs `luciole` and `noctalia-greeter`. Each reports which setting to disable if Noctalia manages its colours.
