@@ -109,20 +109,17 @@ func (p *Plugin) Hooks() hooks.Spec {
 }
 
 // PreExecute leaves the live palette to Noctalia when its built-in template is active.
-func (p *Plugin) PreExecute(ctx context.Context) (bool, string, error) {
+func (p *Plugin) PreExecute(ctx context.Context) (skip bool, reason string, err error) {
 	if filepath.Clean(p.DefaultOutputDir()) != filepath.Join(paths.XDGConfigDir(), "luciole") {
 		return false, "", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	get := func(key string) ([]byte, error) {
-		return exec.CommandContext(ctx, "noctalia", "msg", "config-get", "theme.templates."+key).Output()
-	}
-	enabled, err := get("enable_builtin_templates")
+	enabled, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", "theme.templates.enable_builtin_templates").Output()
 	if err != nil || strings.TrimSpace(string(enabled)) != "true" {
 		return false, "", nil
 	}
-	ids, err := get("builtin_ids")
+	ids, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", "theme.templates.builtin_ids").Output()
 	var templates []string
 	if err == nil && json.Unmarshal(ids, &templates) == nil && slices.Contains(templates, "luciole") {
 		return true, "Noctalia Shell manages colors.toml through its Luciole template. Disable Luciole in Noctalia Settings → Templates to let Tinct write this palette", nil

@@ -30,7 +30,7 @@ esac
 		}
 	}
 	check(false) // Shell unavailable.
-	if err := os.WriteFile(shell, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(shell, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("IDS", `["luciole"]`)
@@ -38,7 +38,6 @@ esac
 	check(false)
 	t.Setenv("ENABLED", "true")
 	check(true)
-
 }
 
 func TestPaletteGeneration(t *testing.T) {

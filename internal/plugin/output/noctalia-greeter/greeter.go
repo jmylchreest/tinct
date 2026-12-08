@@ -95,7 +95,7 @@ func (p *Plugin) DefaultOutputDir() string {
 }
 
 // PreExecute defers to the running shell when it manages greeter appearance.
-func (p *Plugin) PreExecute(ctx context.Context) (bool, string, error) {
+func (p *Plugin) PreExecute(ctx context.Context) (skip bool, reason string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	enabled, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", "shell.greeter_sync.auto_sync").Output()
