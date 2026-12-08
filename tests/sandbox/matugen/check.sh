@@ -38,7 +38,7 @@ cat >> "$config" <<'CONFIG'
 
 [templates.my_colours]
 input_path = "./input"
-output_path = "~/.config/luciole/colors.toml"
+output_path = ["./preview/duplicate.conf", "~/.config/luciole/colors.toml"]
 CONFIG
 matugen color hex '#557799' -c "$config"
 cmp "$palette" "$preview"

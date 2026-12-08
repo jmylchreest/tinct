@@ -88,7 +88,7 @@ func (Noctalia) Detect(context.Context) (bool, error) {
 
 // config-get prints TOML values, including single-quoted template IDs.
 func noctaliaValue[T bool | []string](ctx context.Context, key string, dest *T) error {
-	b, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", key).Output()
+	b, err := exec.CommandContext(ctx, "noctalia", "msg", "config-get", key).Output() // #nosec G204 -- fixed executable and config-get arguments; keys are selected by this adapter.
 	if err != nil {
 		return fmt.Errorf("%s: %w", key, err)
 	}
@@ -164,7 +164,8 @@ func (m Matugen) Detect(context.Context) (bool, error) {
 func (m Matugen) ListManaged(context.Context) ([]ManagedTarget, error) {
 	var config struct {
 		Templates map[string]struct {
-			Output string `toml:"output_path"`
+			Output  matugenPaths `toml:"output_path"`
+			Enabled *bool        `toml:"enabled"`
 		}
 	}
 	if _, err := toml.DecodeFile(m.config(), &config); err != nil {
@@ -172,20 +173,46 @@ func (m Matugen) ListManaged(context.Context) ([]ManagedTarget, error) {
 	}
 	var out []ManagedTarget
 	for _, id := range slices.Sorted(maps.Keys(config.Templates)) {
-		path := config.Templates[id].Output
-		if path == "" {
+		template := config.Templates[id]
+		if template.Enabled != nil && !*template.Enabled {
 			continue
 		}
-		if strings.HasPrefix(path, "~/") {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return out, err
+		for _, path := range template.Output {
+			if path == "" {
+				continue
 			}
-			path = filepath.Join(home, path[2:])
-		} else if !filepath.IsAbs(path) {
-			path = filepath.Join(filepath.Dir(m.config()), path)
+			if strings.HasPrefix(path, "~/") {
+				home, err := os.UserHomeDir()
+				if err != nil {
+					return out, err
+				}
+				path = filepath.Join(home, path[2:])
+			} else if !filepath.IsAbs(path) {
+				path = filepath.Join(filepath.Dir(m.config()), path)
+			}
+			out = append(out, ManagedTarget{SourceID: id, Paths: []string{path}, Hint: "Configured output: " + path})
 		}
-		out = append(out, ManagedTarget{SourceID: id, Paths: []string{path}, Hint: "Configured output: " + path})
 	}
 	return out, nil
+}
+
+// Matugen accepts either a single destination or a list of configured destinations.
+type matugenPaths []string
+
+func (dest *matugenPaths) UnmarshalTOML(value any) error {
+	switch v := value.(type) {
+	case string:
+		*dest = []string{v}
+	case []any:
+		for _, item := range v {
+			path, ok := item.(string)
+			if !ok {
+				return fmt.Errorf("expected output path string, got %T", item)
+			}
+			*dest = append(*dest, path)
+		}
+	default:
+		return fmt.Errorf("expected output path or list, got %T", v)
+	}
+	return nil
 }

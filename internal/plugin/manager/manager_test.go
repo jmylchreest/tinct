@@ -11,6 +11,7 @@ import (
 	"github.com/jmylchreest/tinct/internal/colour"
 	"github.com/jmylchreest/tinct/internal/plugin/input"
 	"github.com/jmylchreest/tinct/internal/plugin/output"
+	sdk "github.com/jmylchreest/tinct/pkg/plugin"
 )
 
 // Mock input plugin for testing.
@@ -384,4 +385,25 @@ func TestRegisterExternalPluginUnknownType(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error for unknown plugin type or failed query")
 	}
+}
+
+func TestPlannedNoctaliaPalette(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("NOCTALIA_CONFIG_HOME", root)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	p := NewExternalOutputPlugin("noctalia", "", "")
+	p.themeMetadata = &sdk.Metadata{DefaultOutputDir: "~/.config/noctalia/palettes", GeneratedFiles: []string{"tinct.json"}}
+	check := func(dir string) {
+		t.Helper()
+		files := p.PlannedThemeFiles()
+		if len(files) != 1 || files[0] != filepath.Join(dir, "tinct.json") {
+			t.Fatalf("planned files %v for %s", files, dir)
+		}
+	}
+	check(filepath.Join(root, "palettes"))
+	p.themeMetadata.ResolvedOutputDir = t.TempDir()
+	check(p.themeMetadata.ResolvedOutputDir)
+	override := t.TempDir()
+	p.SetArgs(map[string]any{"output-dir": override})
+	check(override)
 }

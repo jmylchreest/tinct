@@ -17,6 +17,7 @@ import (
 	"github.com/jmylchreest/tinct/pkg/colour"
 	tinctplugin "github.com/jmylchreest/tinct/pkg/plugin"
 	"github.com/jmylchreest/tinct/pkg/plugin/hooks"
+	"github.com/jmylchreest/tinct/pkg/plugin/paths"
 	tincttemplate "github.com/jmylchreest/tinct/pkg/template"
 )
 
@@ -72,19 +73,7 @@ type Plugin struct {
 // This stays a local helper rather than a hooks.Spec literal because
 // RequiredDirs paths are only ~-expanded by the runner; it has no
 // env-var expansion, so the XDG chain has to be resolved here.
-func noctaliaConfigDir() string {
-	if c := os.Getenv("NOCTALIA_CONFIG_HOME"); c != "" {
-		return c
-	}
-	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
-		return filepath.Join(x, "noctalia")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".config", "noctalia")
-}
+func noctaliaConfigDir() string { return paths.NoctaliaConfigDir() }
 
 // Configure records the host's per-run configuration. It is what makes
 // --noctalia.output-dir load-bearing: the flag arrives here before
@@ -366,6 +355,7 @@ func (p *Plugin) Templates() map[string][]byte {
 
 // GetMetadata returns plugin metadata.
 func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
+	dir, _ := p.resolveOutputDir()
 	return tinctplugin.PluginInfo{
 		Name:            "noctalia",
 		Type:            "output",
@@ -376,10 +366,11 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 		Metadata: &tinctplugin.Metadata{
 			// Noctalia detection is by config-directory presence
 			// (~/.config/noctalia); no binary on PATH is required.
-			OptionalBinaries: []string{"noctalia"},
-			DefaultOutputDir: "~/.config/noctalia/palettes",
-			GeneratedFiles:   []string{"tinct.json"},
-			Pattern:          "single-file",
+			OptionalBinaries:  []string{"noctalia"},
+			DefaultOutputDir:  "~/.config/noctalia/palettes",
+			ResolvedOutputDir: dir,
+			GeneratedFiles:    []string{"tinct.json"},
+			Pattern:           "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				// Noctalia does not watch the palettes directory, so the
 				// declarative hook in Hooks() nudges the running shell to

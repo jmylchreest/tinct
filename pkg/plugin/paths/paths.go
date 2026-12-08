@@ -65,3 +65,18 @@ func MacOSAppSupport(bundle string) string {
 	home, _ := os.UserHomeDir() //nolint:errcheck // empty home is acceptable; caller gets a relative path
 	return filepath.Join(home, "Library", "Application Support", bundle)
 }
+
+// NoctaliaConfigDir resolves the shell configuration root, including its application-specific override.
+func NoctaliaConfigDir() string {
+	if c := os.Getenv("NOCTALIA_CONFIG_HOME"); c != "" {
+		return c
+	}
+	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
+		return filepath.Join(x, "noctalia")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "noctalia")
+}

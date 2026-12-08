@@ -1,13 +1,10 @@
 package executor
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os/exec"
-	"strings"
 
 	"github.com/jmylchreest/tinct/pkg/util/subprocess"
 )
@@ -28,13 +25,10 @@ func (r *RealProcessRunner) Run(ctx context.Context, path string, args []string,
 	cmd.Env = pluginEnv()
 	cmd.Stdin = stdin
 	if r.logWriter != nil {
-		var diagnostic bytes.Buffer
-		cmd.Stderr = &diagnostic
+		var tail diagnosticTail
+		cmd.Stderr = io.MultiWriter(&tail, r.logWriter)
 		stdout, err = cmd.Output()
-		if diagnostic.Len() > 0 && err == nil {
-			fmt.Fprintln(r.logWriter, strings.TrimSuffix(diagnostic.String(), "\n"))
-		}
-		return stdout, diagnostic.Bytes(), err
+		return stdout, tail, err
 	}
 
 	stdout, err = cmd.Output()
@@ -53,4 +47,23 @@ func (r *RealProcessRunner) Run(ctx context.Context, path string, args []string,
 // NewRealProcessRunner creates a new real process runner.
 func NewRealProcessRunner() *RealProcessRunner {
 	return &RealProcessRunner{}
+}
+
+// Keep the end of stderr for errors while streaming the complete verbose log.
+const diagnosticTailLimit = 32 << 10
+
+type diagnosticTail []byte
+
+func (t *diagnosticTail) Write(p []byte) (int, error) {
+	n := len(p)
+	if n >= diagnosticTailLimit {
+		*t = append((*t)[:0], p[n-diagnosticTailLimit:]...)
+		return n, nil
+	}
+	if extra := len(*t) + n - diagnosticTailLimit; extra > 0 {
+		copy(*t, (*t)[extra:])
+		*t = (*t)[:len(*t)-extra]
+	}
+	*t = append(*t, p...)
+	return n, nil
 }

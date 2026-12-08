@@ -244,7 +244,7 @@ func applyMakeExecutable(names, written []string, hctx Context) {
 			if filepath.Base(f) != name {
 				continue
 			}
-			if err := os.Chmod(f, 0o755); err != nil && hctx.Verbose {
+			if err := os.Chmod(f, 0o755); err != nil && hctx.Verbose { // #nosec G302 -- explicitly declared generated executables need execute permission.
 				fmt.Fprintf(hctx.logOutput(), "%swarning: failed to chmod %s: %v\n", hctx.logPrefix(), f, err)
 			}
 		}

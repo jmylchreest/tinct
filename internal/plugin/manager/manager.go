@@ -659,22 +659,7 @@ func (p *ExternalOutputPlugin) PlannedThemeFiles() []string {
 	if m == nil {
 		return nil
 	}
-	dir := m.DefaultOutputDir
-	if override, ok := p.args["output-dir"].(string); ok && override != "" {
-		dir = override
-	}
-	switch {
-	case strings.HasPrefix(dir, "~/.config/"):
-		dir = filepath.Join(paths.XDGConfigDir(), dir[len("~/.config/"):])
-	case strings.HasPrefix(dir, "~/.local/share/"):
-		dir = filepath.Join(paths.XDGDataDir(), dir[len("~/.local/share/"):])
-	case strings.HasPrefix(dir, "~/"):
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil
-		}
-		dir = filepath.Join(home, dir[2:])
-	}
+	dir := p.plannedThemeDir(m)
 	if dir == "" {
 		return nil
 	}
@@ -685,6 +670,42 @@ func (p *ExternalOutputPlugin) PlannedThemeFiles() []string {
 		}
 	}
 	return files
+}
+
+func (p *ExternalOutputPlugin) plannedThemeDir(m *plugin.Metadata) string {
+	dir := m.DefaultOutputDir
+	if m.ResolvedOutputDir != "" {
+		dir = m.ResolvedOutputDir
+	} else if p.name == "noctalia" && dir == "~/.config/noctalia/palettes" {
+		// Released Noctalia plugins predate resolved_output_dir but honor NOCTALIA_CONFIG_HOME.
+		if root := paths.NoctaliaConfigDir(); root != "" {
+			dir = filepath.Join(root, "palettes")
+		}
+	}
+	if override, ok := p.args["output-dir"].(string); ok && override != "" {
+		dir = override
+		// CLI tilde paths are literal home-relative paths, even with a custom XDG root.
+		if dir == "~" || strings.HasPrefix(dir, "~/") {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return ""
+			}
+			dir = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(dir, "~"), "/"))
+		}
+	}
+	switch {
+	case strings.HasPrefix(dir, "~/.config/"):
+		dir = filepath.Join(paths.XDGConfigDir(), dir[len("~/.config/"):])
+	case strings.HasPrefix(dir, "~/.local/share/"):
+		dir = filepath.Join(paths.XDGDataDir(), dir[len("~/.local/share/"):])
+	case strings.HasPrefix(dir, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, dir[2:])
+	}
+	return dir
 }
 
 // NewExternalOutputPlugin creates a new external output plugin wrapper.
