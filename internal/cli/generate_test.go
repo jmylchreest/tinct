@@ -320,5 +320,4 @@ esac
 			t.Errorf("expected one occurrence of %q, got %d: %s", reason, count, out)
 		}
 	}
-
 }
