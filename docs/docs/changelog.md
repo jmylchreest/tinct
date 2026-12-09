@@ -13,6 +13,9 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [0.6.2]
+*2026-12-09*
+
 ## [0.6.1]
 *2026-11-17*
 
