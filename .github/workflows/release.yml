@@ -213,7 +213,7 @@ jobs:
           cache: true
 
       - name: Install syft
-        uses: anchore/sbom-action/download-syft@v0.24.3
+        uses: anchore/sbom-action/download-syft@v0.24.4
 
       - name: Run GoReleaser (snapshot)
         uses: goreleaser/goreleaser-action@v7
@@ -385,7 +385,7 @@ jobs:
           cache: true
 
       - name: Install syft
-        uses: anchore/sbom-action/download-syft@v0.24.3
+        uses: anchore/sbom-action/download-syft@v0.24.4
 
       - name: Run GoReleaser
         # GoReleaser generates and uploads SBOMs for all artifacts automatically

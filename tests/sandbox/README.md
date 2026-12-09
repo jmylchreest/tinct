@@ -86,7 +86,7 @@ Application layout changes may require reviewing and updating them. There is no
 whole-screen similarity score or golden screenshot: unchanged desktop pixels
 cannot compensate for a missing panel or notification. Synthetic negative tests
 cover blank screens, hidden text, absent panels/borders and displaced content.
-To run the Python tests locally, install Pillow 12.3.0 in a virtual environment,
+To run the Python tests locally, install Pillow 13.0.0 in a virtual environment,
 then run `python -m unittest discover -s tests/sandbox -p 'test_*.py' -v`.
 
 ## Waybar
