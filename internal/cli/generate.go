@@ -16,8 +16,10 @@ import (
 	"github.com/jmylchreest/tinct/internal/colour"
 	"github.com/jmylchreest/tinct/internal/manifest"
 	"github.com/jmylchreest/tinct/internal/plugin/input"
+	"github.com/jmylchreest/tinct/internal/plugin/input/shared/aiflags"
 	"github.com/jmylchreest/tinct/internal/plugin/input/shared/commonflags"
 	"github.com/jmylchreest/tinct/internal/plugin/manager"
+	"github.com/jmylchreest/tinct/internal/recolour"
 	"github.com/jmylchreest/tinct/internal/telemetry"
 	"github.com/jmylchreest/tinct/internal/version"
 	"github.com/jmylchreest/tinct/pkg/util/subprocess"
@@ -71,7 +73,7 @@ func init() {
 	// General options.
 	generateCmd.Flags().BoolVar(&generateDryRun, "dry-run", false, "Preview without writing files")
 	generateCmd.Flags().BoolVar(&generatePreview, "preview", false, "Show colour palette preview")
-	generateCmd.Flags().StringVar(&generateSavePalette, "save-palette", "", "Save palette to file (JSON)")
+	generateCmd.Flags().StringVar(&generateSavePalette, "save-palette", "", "Save JSON palette to file or - for stdout")
 	generateCmd.Flags().StringVar(&generateBackend, "backend", "kmeans", "Colour extraction backend (kmeans)")
 	generateCmd.Flags().BoolVarP(&generateVerbose, "verbose", "v", false, "Verbose output")
 	generateCmd.Flags().StringToStringVar(&generatePluginArgs, "plugin-args", nil, "Plugin-specific arguments (key=value format, repeatable for multiple plugins)")
@@ -114,13 +116,12 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	rawPalette, wallpaperPath, wallpaperRawPath, err := generateInputPalette(ctx, inputPlugin)
+	result, err := generateTheme(cmd, inputPlugin)
 	if err != nil {
 		return err
 	}
-
-	palette, alternatePalette := categorizePalette(rawPalette, inputPlugin, !globalNoDesaturation)
-
+	palette, alternatePalette := result.primary, result.alternate
+	wallpaperPath, wallpaperRawPath, alternatePath := result.wallpaper, result.raw, result.alternatePath
 	if err := handlePaletteOutput(palette); err != nil {
 		return err
 	}
@@ -144,7 +145,7 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 	defer closePlugins([]input.Plugin{inputPlugin})
 
 	executions := preparePluginExecutions(ctx, outputPlugins, alternatePalette)
-	successCount := generateAndWriteFiles(executions, palette, alternatePalette, wallpaperPath, wallpaperRawPath)
+	successCount := generateAndWriteFiles(executions, palette, alternatePalette, wallpaperPath, wallpaperRawPath, alternatePath)
 
 	if !generateDryRun {
 		runPostExecutionHooks(ctx, executions, wallpaperPath)
@@ -163,7 +164,28 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 	summaryErr := printGenerationSummary(successCount, executions)
 	sendGenerateTelemetry(ctx, executions, palette)
 
-	return summaryErr
+	if summaryErr != nil {
+		return summaryErr
+	}
+	return result.finish(cmd, successCount)
+}
+
+type generatedTheme struct {
+	primary, alternate                    *colour.CategorisedPalette
+	master, wallpaper, raw, alternatePath string
+}
+
+func (result *generatedTheme) finish(cmd *cobra.Command, successCount int) error {
+	palette := result.primary
+	if !generateDryRun && successCount > 0 {
+		if err := rememberWallpaper(result.master, palette); err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: saving wallpaper state: %v\n", err)
+		}
+	}
+	if generateSavePalette == "-" {
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(palette)
+	}
+	return nil
 }
 
 // closePlugins shuts down any plugin holding a live subprocess.
@@ -664,4 +686,69 @@ func sendGenerateTelemetry(ctx context.Context, executions []pluginExecution, pa
 	// Flush waits for the background worker to send all queued events.
 	// The context bounds the maximum wait time so telemetry never stalls the CLI.
 	client.Flush(ctx)
+}
+
+func generateTheme(cmd *cobra.Command, inputPlugin input.Plugin) (*generatedTheme, error) {
+	ctx := cmd.Context()
+	treatment, err := readTreatment(cmd)
+	if err != nil {
+		return nil, err
+	}
+	guided, overrides, err := treatment.guide(cmd, inputPlugin.Name())
+	if err != nil {
+		return nil, err
+	}
+	if guided != nil {
+		original := aiflags.Prompt
+		defer func() { aiflags.Prompt = original }()
+		aiflags.Prompt += recolour.Prompt(guided)
+	}
+	master := cmd.Flag("wallpaper").Value.String()
+	if !treatment.enabled && (master != "" || len(treatment.flags) > 0) {
+		return nil, fmt.Errorf("wallpaper controls require --recolour (or --recolor)")
+	}
+	rawPalette, wallpaperPath, wallpaperRawPath, err := generateInputPalette(ctx, inputPlugin)
+	if err != nil {
+		return nil, err
+	}
+
+	palette, alternatePalette := categorizePalette(rawPalette, inputPlugin, !globalNoDesaturation)
+
+	if guided != nil {
+		palette, alternatePalette = guided, opposite(guided)
+	}
+	if master == "" {
+		master = wallpaperPath
+	}
+	alternatePath := wallpaperPath
+	if treatment.enabled && !generateDryRun {
+		if master == "" {
+			master = lastWallpaper().Master
+		}
+		wallpaperPath, alternatePath, err = treatment.render(master, palette, alternatePalette, overrides)
+		if err != nil {
+			return nil, fmt.Errorf("recolour: %w", err)
+		}
+		wallpaperRawPath = wallpaperPath
+	}
+	return &generatedTheme{primary: palette, alternate: alternatePalette, master: master, wallpaper: wallpaperPath, raw: wallpaperRawPath, alternatePath: alternatePath}, nil
+}
+
+func (t *treatment) guide(cmd *cobra.Command, plugin string) (*colour.CategorisedPalette, recolour.Options, error) {
+	path := cmd.Flag("ai.palette").Value.String()
+	if path == "" {
+		return nil, nil, nil
+	}
+	switch plugin {
+	case "google-genai", "openai", "openrouter", "minimax":
+	default:
+		return nil, nil, fmt.Errorf("--ai.palette requires an AI input")
+	}
+	if cmd.Flags().Changed("wallpaper") {
+		return nil, nil, fmt.Errorf("--ai.palette already supplies a generated wallpaper")
+	}
+	if !recolourRequested(cmd) {
+		t.enabled = true
+	}
+	return readPalette(cmd, path)
 }

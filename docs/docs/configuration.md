@@ -59,6 +59,14 @@ the flag wins. If neither flag nor env is set, tinct.toml wins. If none
 of those are set, the plugin's platform-resolved default is used (XDG
 config dir on Linux/macOS, `%APPDATA%` on Windows).
 
+## Wallpaper recolouring
+
+Use `[recolour]` for shared defaults and `[recolour.light]` or `[recolour.dark]`
+to adjust one appearance. Set `enabled = true` in the shared table to enable
+wallpaper rendering during `generate`. `[recolor]`, `[recolor.light]` and
+`[recolor.dark]` are accepted as the US spelling; set only one spelling. See [recolour settings](./commands/recolour.md#defaults-and-storage)
+for a complete example and precedence.
+
 ## Other settings
 
 Telemetry and image cache settings live under their own tables:

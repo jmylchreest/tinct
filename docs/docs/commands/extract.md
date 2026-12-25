@@ -76,16 +76,45 @@ The same flag works with `tinct generate`. See each provider's guide for model s
 
 ### palette (default)
 
-Human-readable list with role assignments:
+By default, `tinct extract` writes one text palette to stdout. Use `-o path` to
+write it to a file instead. Keep stderr separate so diagnostics stay out of
+the palette. Read until EOF and match entries by name, since order can vary.
 
+Each line contains a comment, a blank line or a `name=#RRGGBB` assignment.
+Named roles describe how to use a colour. Indexed entries such as `colour1`
+carry no role hint. Here is an excerpt from a dark palette.
+
+```text
+# Tinct colour palette
+background=#1e1e2e
+foreground=#cdd6f4
+accent1=#89b4fa
 ```
-Theme type: dark
 
-background: #1e1e2e
-foreground: #cdd6f4
-accent1:    #89b4fa
-accent2:    #f5c2e7
-...
+### Write a palette by hand
+
+The [file input](../plugins/input/file.md) reads stdin with `--file.path -`. This example turns a few colours into a categorised JSON palette.
+
+```bash
+printf '%s\n' '# Moonlight' 'background=#1e1e2e' 'foreground=#cdd6f4' \
+  'accent1=#89b4fa' 'colour1=#f5c2e7' |
+  tinct extract -i file --file.path - --format json > moon.json
+```
+
+You can also save the lines in `moon.txt` and use `--file.path moon.txt`.
+Supply at least one colour. The file reader accepts spaces around `=`,
+three or six hex digits, and an optional `#` after `=`. Put comments on
+their own lines. A bare `#89b4fa` counts as a comment, so write `89b4fa`
+or `colour1=#89b4fa` for an unassigned colour.
+
+Both `recolour` and the file input accept the default text and categorised
+JSON output, including derived roles such as `onAccent1`. Pass `-` to
+`--file.path` for stdin. See [recolour](./recolour.md) for optional tuning
+settings and hand-written examples.
+
+```bash
+tinct extract -i image -p wallpaper.jpg | tinct extract -i file --file.path - -f json
+tinct extract -i image -p sunset.jpg | tinct recolour mountains.png --both
 ```
 
 ### hex
@@ -101,19 +130,14 @@ Simple list of hex colours:
 
 ### json
 
-Full JSON with all metadata:
+Use `--format json` for scripts that need colour metadata. Stdout contains
+one JSON object. Read `.colours.background.hex` for the background colour,
+`.all_colours` for the list of colours and `.theme_type` for the numeric theme
+value. For example, to print each role and its hex value with `jq`, run
 
-```json
-{
-  "colours": {
-    "background": {
-      "hex": "#1e1e2e",
-      "rgb": {"r": 30, "g": 30, "b": 46},
-      "rgba": {"r": 30, "g": 30, "b": 46, "a": 255}
-    }
-  },
-  "theme_type": "dark"
-}
+```bash
+tinct extract -i image -p wallpaper.jpg --format json |
+  jq -r '.colours | to_entries[] | "\(.key)=\(.value.hex)"'
 ```
 
 ## Examples

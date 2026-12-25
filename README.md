@@ -69,6 +69,17 @@ tinct generate -i remote-json \
   -o all
 ```
 
+### Recolour a wallpaper
+
+```bash
+tinct extract -i image -p sunset.jpg | tinct recolour mountains.png --both
+```
+
+Print the primary and alternate wallpaper paths, or add `--recolour` to
+`tinct generate` to pass matching wallpapers to your theme plugins.
+The US spelling works too: `tinct recolor` and `--recolor`.
+See [recolour](docs/docs/commands/recolour.md) and [palette output and hand-written input](docs/docs/commands/extract.md#output-formats) for shell pipelines and the text and JSON formats.
+
 ## Features
 
 - **Multiple input sources** - Images, AI generation (Google Gemini, OpenRouter, MiniMax), remote themes (JSON/CSS), manual specification

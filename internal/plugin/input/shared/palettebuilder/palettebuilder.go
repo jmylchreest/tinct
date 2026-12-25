@@ -6,6 +6,7 @@ package palettebuilder
 import (
 	"fmt"
 	"image/color"
+	"os"
 	"strconv"
 	"strings"
 
@@ -30,7 +31,7 @@ func BuildPalette(colors, mapping map[string]string, verbose bool) (*colour.Pale
 		rgb, err := ParseHex(hex)
 		if err != nil {
 			if verbose {
-				fmt.Printf("   Skipping invalid color '%s': %v\n", name, err)
+				fmt.Fprintf(os.Stderr, "   Skipping invalid color '%s': %v\n", name, err)
 			}
 			continue
 		}
@@ -48,7 +49,7 @@ func BuildPalette(colors, mapping map[string]string, verbose bool) (*colour.Pale
 	}
 
 	if verbose {
-		fmt.Printf("→ Applying color mappings:\n")
+		fmt.Fprintf(os.Stderr, "→ Applying color mappings:\n")
 	}
 
 	roleHints = make(map[colour.Role]int)
@@ -57,7 +58,7 @@ func BuildPalette(colors, mapping map[string]string, verbose bool) (*colour.Pale
 		index, ok := colorNameToIndex[sourceKey]
 		if !ok {
 			if verbose {
-				fmt.Printf("   Warning: color '%s' not found in source\n", sourceKey)
+				fmt.Fprintf(os.Stderr, "   Warning: color '%s' not found in source\n", sourceKey)
 			}
 			continue
 		}
@@ -71,7 +72,7 @@ func BuildPalette(colors, mapping map[string]string, verbose bool) (*colour.Pale
 
 		if verbose {
 			hex := colors[sourceKey]
-			fmt.Printf("   %s (%s) → %s\n", sourceKey, hex, targetRole)
+			fmt.Fprintf(os.Stderr, "   %s (%s) → %s\n", sourceKey, hex, targetRole)
 		}
 	}
 

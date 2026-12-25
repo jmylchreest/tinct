@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -84,7 +85,7 @@ func (p *Plugin) GetFlagHelp() []input.FlagHelp {
 // Generate fetches and parses a remote CSS colour palette.
 func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*colour.Palette, error) {
 	if opts.Verbose {
-		fmt.Printf("→ Fetching CSS palette from: %s\n", p.url)
+		fmt.Fprintf(os.Stderr, "→ Fetching CSS palette from: %s\n", p.url)
 	}
 
 	// Fetch content.
@@ -94,7 +95,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 	}
 
 	if opts.Verbose {
-		fmt.Printf("   Size: %d bytes\n", len(content))
+		fmt.Fprintf(os.Stderr, "   Size: %d bytes\n", len(content))
 	}
 
 	// Parse CSS.
@@ -104,7 +105,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 	}
 
 	if opts.Verbose {
-		fmt.Printf("   Extracted %d colors\n", len(colors))
+		fmt.Fprintf(os.Stderr, "   Extracted %d colors\n", len(colors))
 	}
 
 	// Convert to palette.

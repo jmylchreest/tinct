@@ -55,6 +55,7 @@ func NewRootCmd() *cobra.Command {
 	// Add subcommands.
 	RootCmd.AddCommand(versionCmd)
 	RootCmd.AddCommand(extractCmd)
+	RootCmd.AddCommand(recolourCmd)
 	RootCmd.AddCommand(generateCmd)
 	RootCmd.AddCommand(pluginsCmd)
 	RootCmd.AddCommand(filesCmd)

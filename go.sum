@@ -54,6 +54,8 @@ github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
 github.com/jhump/protoreflect v1.17.0 h1:qOEr613fac2lOuTgWN4tPAtLL7fUSbuJL5X5XumQh94=
 github.com/jhump/protoreflect v1.17.0/go.mod h1:h9+vUUL38jiBzck8ck+6G/aeMX8Z4QUY/NiJPwPNi+8=
+github.com/jmylchreest/colophon v0.0.48 h1:iWPThLud/JnWCI9SAfmioUVQVAEQ+Y0qx4OYcxm4h9I=
+github.com/jmylchreest/colophon v0.0.48/go.mod h1:tDTXoS76fUnNjTR1orj6+9OY89hcigsjDDeX5S4oqpg=
 github.com/jmylchreest/statsfactory/packages/sdk-go v0.0.0-20260609230132-bf9e155d8714 h1:OLKdhKbRz89/M2DN99HtmEKixRwNSK23NumdS9QKrZY=
 github.com/jmylchreest/statsfactory/packages/sdk-go v0.0.0-20260609230132-bf9e155d8714/go.mod h1:Un37JlF2TLQNcwcM5aqSizTbYdvhlP6LkzSEI3pwj1Y=
 github.com/mattn/go-colorable v0.1.9/go.mod h1:u6P/XSegPjTcexA+o6vUJrdnUu04hMope9wVRipJSqc=

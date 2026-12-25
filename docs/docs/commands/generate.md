@@ -39,7 +39,10 @@ The `generate` command is the primary way to create and apply themes. It:
 | `--preview` | `false` | Preview palette without writing files |
 | `--dry-run` | `false` | Show what would be written |
 | `--force` | `false` | Overwrite untracked files |
-| `--save-palette` | | Save palette to JSON file |
+| `--save-palette` | | Save palette to JSON file or `-` for stdout |
+| `--recolour`, `--recolor` | `false` | [Render matching wallpapers](./recolour.md) for both appearances |
+| `--wallpaper` | | Local master to recolour with a palette-only input |
+| `--ai.palette` | | Guide the AI prompt with a palette file or `-` for stdin and keep the supplied theme |
 | `--no-desaturation` | `false` | Disable colour desaturation |
 
 ## Plugin-specific flags
