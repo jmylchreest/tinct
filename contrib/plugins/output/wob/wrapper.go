@@ -95,7 +95,7 @@ func runStart(args []string) error {
 	}
 
 	// Start tail | wob pipeline
-	// #nosec G204 -- paths.Pipe is validated to be a safe file path
+	// #nosec G204 G702 -- exec passes arguments without a shell, and paths.Pipe stays inside the runtime directory
 	tailCmd := exec.Command("tail", "-f", paths.Pipe)
 	wobCmd.Stdin, err = tailCmd.StdoutPipe()
 	if err != nil {
@@ -275,7 +275,7 @@ func runSend(args []string) error {
 	}
 
 	// Open FIFO for writing
-	pipe, err := os.OpenFile(paths.Pipe, os.O_WRONLY, 0)
+	pipe, err := os.OpenFile(paths.Pipe, os.O_WRONLY, 0) // #nosec G703 - paths.Pipe stays inside the runtime directory
 	if err != nil {
 		return fmt.Errorf("failed to open FIFO: %w", err)
 	}

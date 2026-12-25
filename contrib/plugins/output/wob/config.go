@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -64,13 +65,34 @@ func getRuntimePaths() (*RuntimePaths, error) {
 		return nil, fmt.Errorf("runtime directory not owned by current user")
 	}
 
+	pipe, err := joinRuntime(baseDir, "WOB_PIPE")
+	if err != nil {
+		return nil, err
+	}
+	config, err := joinRuntime(baseDir, "WOB_MERGED_CONFIG")
+	if err != nil {
+		return nil, err
+	}
+
 	return &RuntimePaths{
 		Dir:        baseDir,
-		Pipe:       filepath.Join(baseDir, os.Getenv("WOB_PIPE")),
-		Config:     filepath.Join(baseDir, os.Getenv("WOB_MERGED_CONFIG")),
+		Pipe:       pipe,
+		Config:     config,
 		PID:        filepath.Join(baseDir, defaultPIDFile),
 		ConfigInfo: filepath.Join(baseDir, "config.json"),
 	}, nil
+}
+
+// joinRuntime resolves a WOB_* file name inside the runtime directory. A name
+// that would escape it, such as "../../.bashrc", is refused so the wrapper
+// never creates, replaces or removes a file outside its own space.
+func joinRuntime(dir, name string) (string, error) {
+	path := filepath.Join(dir, os.Getenv(name))
+	rel, err := filepath.Rel(dir, path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%s must stay inside the runtime directory", name)
+	}
+	return path, nil
 }
 
 // saveConfigInfo saves config info to JSON file.
