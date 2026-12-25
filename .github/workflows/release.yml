@@ -175,6 +175,55 @@ jobs:
           sarif_file: "gosec-results.sarif"
         continue-on-error: true
 
+      # The contrib plugins are separate Go modules, so `./...` at the root
+      # never reached them and their code was never scanned. Each module is
+      # scanned from its own directory and the results are merged into a
+      # single run, because code scanning wants one run per category.
+      - name: Run Gosec on contrib plugin modules
+        run: |
+          set -uo pipefail
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          mkdir -p gosec-contrib
+          scans=()
+          for mod in $(find contrib -name go.mod | sort); do
+            dir="$(dirname "$mod")"
+            raw="gosec-contrib/$(echo "$dir" | tr '/' '_').sarif"
+            if ! (cd "$dir" && gosec -fmt sarif -out "$GITHUB_WORKSPACE/$raw" -no-fail ./...); then
+              echo "::warning file=$mod::gosec could not scan $dir"
+              continue
+            fi
+            # gosec reports paths relative to its working directory, so rebase
+            # them onto the repository root before the results are uploaded.
+            jq --arg prefix "$dir/" '
+              (.runs[].results[].locations[].physicalLocation.artifactLocation.uri) |=
+                if startswith("/") then . else $prefix + . end
+            ' "$raw" > "$raw.rooted"
+            scans+=("$raw.rooted")
+          done
+          if [ ${#scans[@]} -gt 0 ]; then
+            jq -s '
+              ([.[].runs[].tool.driver.rules[]?] | unique_by(.id)) as $rules
+              | ([.[].runs[].results[]?]) as $results
+              | .[0]
+              | .runs[0].tool.driver.rules = $rules
+              | .runs[0].results = ($results | map(
+                  . as $r
+                  | ($rules | map(.id) | index($r.ruleId)) as $i
+                  | if $i == null then del(.ruleIndex) else .ruleIndex = $i end
+                  | del(.fixes)))
+            ' "${scans[@]}" > gosec-contrib.sarif.tmp
+            mv gosec-contrib.sarif.tmp gosec-contrib.sarif
+          fi
+        continue-on-error: true
+
+      - name: Upload contrib Gosec results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('gosec-contrib.sarif') != ''
+        with:
+          sarif_file: "gosec-contrib.sarif"
+          category: gosec-contrib
+        continue-on-error: true
+
       - name: Run govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
