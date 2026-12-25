@@ -38,6 +38,16 @@ func cutOptionPrefix(line string) (string, bool) {
 // Options retains explicit zeroes until the tuner has chosen defaults.
 type Options map[string]string
 
+// OptionValue renders a JSON or TOML value in the string form Options stores.
+// A boolean is only meaningful for shadow, where false is the typed spelling
+// of the "off" keyword.
+func OptionValue(key string, value any) string {
+	if b, ok := value.(bool); ok && key == shadowKey && !b {
+		return disabled
+	}
+	return fmt.Sprint(value)
+}
+
 func Parse(data []byte) (*colour.CategorisedPalette, Options, error) {
 	opts := Options{}
 	var theme *colour.ThemeType
@@ -48,7 +58,7 @@ func Parse(data []byte) (*colour.CategorisedPalette, Options, error) {
 		}
 		theme = parsedTheme
 		for k, v := range settings {
-			opts[k] = fmt.Sprint(v)
+			opts[k] = OptionValue(k, v)
 		}
 	} else {
 		cleaned, err := textOptions(data, opts)
@@ -145,6 +155,9 @@ func (o Options) Validate() error {
 			}
 		case "strength", shadowKey, "contrast", "background_cleanup", interior:
 			if !validLevel(k, v) {
+				if k == shadowKey {
+					return fmt.Errorf("shadow must be off or within 0..1")
+				}
 				return fmt.Errorf("%s must be within 0..1", k)
 			}
 		default:

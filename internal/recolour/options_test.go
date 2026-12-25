@@ -47,6 +47,23 @@ func TestJSONOptionSpellings(t *testing.T) {
 	}
 }
 
+func TestShadowBoolean(t *testing.T) {
+	palette := `{"colours":{"background":{"hex":"#101010"},"foreground":{"hex":"#eeeeee"}}`
+	_, opts, err := Parse([]byte(palette + `,"recolour":{"shadow":false}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts["shadow"] != "off" {
+		t.Fatalf("shadow = %q, want off", opts["shadow"])
+	}
+	if _, _, err := Parse([]byte(palette + `,"recolour":{"shadow":true}}`)); err == nil {
+		t.Fatal("shadow true is not a level and must fail")
+	}
+	if got := OptionValue("strength", false); got != "false" {
+		t.Fatalf("boolean for a numeric option = %q", got)
+	}
+}
+
 func TestJSONOptionSpellingsConflict(t *testing.T) {
 	base, _, err := Parse([]byte("background=#101010\nforeground=#eeeeee\n"))
 	if err != nil {

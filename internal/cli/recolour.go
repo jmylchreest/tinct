@@ -111,10 +111,16 @@ func recolourRequested(cmd *cobra.Command) bool {
 	return cmd.Flags().Changed("recolour") || cmd.Flags().Changed("recolor")
 }
 
-// recolourEnabled reads either spelling of the generate flag. Callers check
-// that the flags exist first.
+// recolourEnabled reads either spelling of the generate flag.
 func recolourEnabled(cmd *cobra.Command) bool {
-	return cmd.Flag("recolour").Value.String() == "true" || cmd.Flag("recolor").Value.String() == "true"
+	return flagTrue(cmd, "recolour") || flagTrue(cmd, "recolor")
+}
+
+// flagTrue reports whether a boolean flag is set to true. A flag the command
+// does not define reads as false, so a caller never panics on a nil lookup.
+func flagTrue(cmd *cobra.Command, name string) bool {
+	f := cmd.Flag(name)
+	return f != nil && f.Value.String() == "true"
 }
 
 // recolourSettings returns the tinct.toml table for either spelling. Both are
@@ -135,8 +141,8 @@ func readTreatment(cmd *cobra.Command) (treatment, error) {
 		return treatment{}, err
 	}
 	t := treatment{base: recolour.Options{}, flags: recolour.Options{}, themes: map[string]recolour.Options{darkAppearance: {}, lightAppearance: {}}}
-	t.persist = cmd.Flag("save-masks").Value.String() == "true"
-	t.verbose = cmd.Flag("verbose").Value.String() == "true"
+	t.persist = flagTrue(cmd, "save-masks")
+	t.verbose = flagTrue(cmd, "verbose")
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return t, err
@@ -298,10 +304,10 @@ func (t *treatment) configure(cmd *cobra.Command, settings map[string]any) error
 				return fmt.Errorf("recolour.%s must be a table", k)
 			}
 			for key, value := range table {
-				t.themes[k][key] = fmt.Sprint(value)
+				t.themes[k][key] = recolour.OptionValue(key, value)
 			}
 		default:
-			t.base[k] = fmt.Sprint(v)
+			t.base[k] = recolour.OptionValue(k, v)
 		}
 	}
 	return nil

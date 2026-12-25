@@ -159,3 +159,25 @@ func TestRecolourSettingsSpellings(t *testing.T) {
 		t.Fatalf("recolour table: %v (%v)", settings, err)
 	}
 }
+
+func TestConfigureShadowBoolean(t *testing.T) {
+	cmd := &cobra.Command{Use: "recolour"}
+	cmd.Flags().Bool("save-masks", true, "")
+	tr := treatment{base: recolour.Options{}, flags: recolour.Options{}, themes: map[string]recolour.Options{darkAppearance: {}, lightAppearance: {}}}
+	if err := tr.configure(cmd, map[string]any{"shadow": false, darkAppearance: map[string]any{"contrast": 0.4}}); err != nil {
+		t.Fatal(err)
+	}
+	if tr.base["shadow"] != "off" || tr.themes[darkAppearance]["contrast"] != "0.4" {
+		t.Fatalf("base %v, dark %v", tr.base, tr.themes[darkAppearance])
+	}
+	if err := tr.base.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFlagsAbsent(t *testing.T) {
+	cmd := &cobra.Command{Use: "bare"}
+	if flagTrue(cmd, "save-masks") || flagTrue(cmd, "verbose") || recolourEnabled(cmd) {
+		t.Fatal("a command without the flags must read as false")
+	}
+}

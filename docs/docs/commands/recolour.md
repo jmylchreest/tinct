@@ -87,7 +87,8 @@ tinct extract -i image -p sunset.jpg -f json |
 Use these flags on `recolour` (or `recolor`) and on `generate --recolour`
 (or `--recolor`). In text input use `recolour.background_cleanup` or
 `recolor.background_cleanup` for `--background-cleanup`. In JSON and TOML
-use `background_cleanup`. Numeric levels range from 0 to 1.
+use `background_cleanup`. Numeric levels range from 0 to 1. In JSON and TOML,
+`shadow` also accepts `false` as a synonym for `off`.
 
 | Flag | Effect |
 | --- | --- |
@@ -159,6 +160,8 @@ inspect the tuning decision or cache hit.
 By default, `$XDG_CACHE_HOME/tinct/recolour` (normally
 `~/.cache/tinct/recolour`) holds a directory per source digest. A configured
 cache directory takes precedence. The source record describes the extracted
-inks and mask checksums. Each edition records its palette and applied settings.
-Damaged masks can be rebuilt locally. Keep this directory while desktop
-configurations refer to its paths. Images are limited to 16,777,216 pixels.
+inks, the Colophon release that produced them and mask checksums. Each edition
+records its palette and applied settings. An upgrade to Colophon rebuilds masks
+and editions instead of reusing older output. Damaged masks can be rebuilt
+locally. Keep this directory while desktop configurations refer to its paths.
+Images are limited to 16,777,216 pixels.

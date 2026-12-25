@@ -1,6 +1,8 @@
 package recolour
 
 import (
+	"bytes"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -79,6 +81,61 @@ func TestRecolour(t *testing.T) {
 	opts["strength"] = "0"
 	if v, err := s.Render(p, opts, false); err != nil || v != path {
 		t.Fatal(v, err)
+	}
+}
+
+// A colophon upgrade can change how masks and editions are produced, so an
+// entry from another release must be rebuilt rather than reused.
+func TestArtVersionInvalidatesCache(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "master.png")
+	im := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range im.Pix {
+		im.Pix[i] = 255
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, im); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, opts, err := Parse([]byte("background=#101010\nforeground=#eeeeee\nrecolour.scope=exterior\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := Open(path, root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := first.Render(p, opts, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restore := artVersion
+	t.Cleanup(func() { artVersion = restore })
+	artVersion = "v0.0.0-test"
+	second, err := Open(path, root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := os.ReadFile(filepath.Join(second.dir, "source.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta source
+	if err := json.Unmarshal(record, &meta); err != nil {
+		t.Fatal(err)
+	}
+	if meta.Art != artVersion {
+		t.Fatalf("masks reused across art releases: record says %q", meta.Art)
+	}
+	after, err := second.Render(p, opts, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after == before {
+		t.Fatalf("edition reused across art releases: %s", after)
 	}
 }
 

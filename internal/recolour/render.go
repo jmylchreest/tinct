@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 
@@ -43,6 +44,28 @@ func Prompt(p *colour.CategorisedPalette) string {
 
 func digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
+// artVersion identifies the colophon release that produced a cache entry. An
+// upgrade can change extraction, masking or tuning, so entries record the
+// release and anything from another one is rebuilt instead of reused.
+var artVersion = colophonVersion()
+
+func colophonVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "unknown"
+	}
+	for _, dep := range info.Deps {
+		if dep.Path != "github.com/jmylchreest/colophon" {
+			continue
+		}
+		if dep.Replace != nil && dep.Replace.Version != "" {
+			return dep.Replace.Version
+		}
+		return dep.Version
+	}
+	return "unknown"
+}
+
 // Write replaces a cache entry atomically, including on concurrent runs.
 func Write(path string, data []byte) error {
 	dir := filepath.Dir(path)
@@ -67,6 +90,7 @@ func Write(path string, data []byte) error {
 type source struct {
 	Master  string            `json:"master"`
 	SHA     string            `json:"sha256"`
+	Art     string            `json:"art"`
 	Palette art.Palette       `json:"palette"`
 	Hashes  map[string]string `json:"mask_sha256"`
 }
@@ -80,7 +104,8 @@ type Session struct {
 }
 
 // Open derives the source independently of the destination palette. The
-// directory version covers extraction and mask algorithms, not render options.
+// directory version and the recorded art release cover extraction and mask
+// algorithms, not render options.
 func Open(path, root string, persist bool) (*Session, error) {
 	path, err := filepath.Abs(loader.ExpandTilde(path))
 	if err != nil {
@@ -92,7 +117,7 @@ func Open(path, root string, persist bool) (*Session, error) {
 	}
 	sha := digest(data)
 	dir := filepath.Join(root, "v1", sha)
-	s := &Session{source: source{Master: path, SHA: sha}, dir: dir, data: data}
+	s := &Session{source: source{Master: path, SHA: sha, Art: artVersion}, dir: dir, data: data}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
@@ -167,7 +192,7 @@ func (s *Session) buildMasks(persist bool) (*Session, error) {
 func (s *Session) loadMasks() bool {
 	data, err := os.ReadFile(filepath.Join(s.dir, "source.json")) // #nosec G304 -- Cache path derived from the source digest
 	var meta source
-	if err != nil || json.Unmarshal(data, &meta) != nil || meta.SHA != s.SHA || art.Validate(meta.Palette) != nil {
+	if err != nil || json.Unmarshal(data, &meta) != nil || meta.SHA != s.SHA || meta.Art != s.Art || art.Validate(meta.Palette) != nil {
 		return false
 	}
 	read := func(name string) []byte {
