@@ -82,10 +82,10 @@ func runStart(args []string) error {
 			return fmt.Errorf("invalid merged config path: contains suspicious characters")
 		}
 
-		// #nosec G204 -- wobBin and mergedPath are validated
+		// #nosec G204 G702 -- exec passes arguments without a shell, and wobBin and mergedPath are validated
 		wobCmd = exec.Command(wobBin, "-c", mergedPath)
 	} else {
-		// #nosec G204 -- wobBin is validated as a safe executable name
+		// #nosec G204 G702 -- exec passes arguments without a shell, and wobBin is validated as an executable name
 		wobCmd = exec.Command(wobBin)
 	}
 

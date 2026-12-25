@@ -41,12 +41,12 @@ func getRuntimePaths() (*RuntimePaths, error) {
 	}
 
 	// Create runtime directory if it doesn't exist.
-	if err := os.MkdirAll(baseDir, 0o700); err != nil { //nolint:gosec // baseDir is XDG_RUNTIME_DIR or $TMPDIR/$USER-wob-runtime
+	if err := os.MkdirAll(baseDir, 0o700); err != nil { // #nosec G703 - baseDir is the wrapper's own runtime directory from WOB_RUNTIME_DIR, XDG_RUNTIME_DIR or $TMPDIR
 		return nil, fmt.Errorf("failed to create runtime directory: %w", err)
 	}
 
 	// Verify directory ownership.
-	fileInfo, err := os.Stat(baseDir) //nolint:gosec // baseDir is XDG_RUNTIME_DIR or $TMPDIR/$USER-wob-runtime
+	fileInfo, err := os.Stat(baseDir) // #nosec G703 - baseDir is the wrapper's own runtime directory from WOB_RUNTIME_DIR, XDG_RUNTIME_DIR or $TMPDIR
 	if err != nil {
 		return nil, fmt.Errorf("failed to stat runtime directory: %w", err)
 	}
@@ -143,7 +143,7 @@ func mergeConfigs(paths *RuntimePaths, baseConfig string, appendConfigs []string
 	fmt.Fprintf(tmpFile, "# Base: %s\n\n", baseConfig)
 
 	// Copy base config
-	baseData, err := os.ReadFile(baseConfig) // #nosec G304 - User-specified config file, intended to be read
+	baseData, err := os.ReadFile(baseConfig) // #nosec G304 G703 - User-specified config file, intended to be read
 	if err != nil {
 		return "", fmt.Errorf("failed to read base config: %w", err)
 	}
@@ -154,7 +154,7 @@ func mergeConfigs(paths *RuntimePaths, baseConfig string, appendConfigs []string
 	// Append additional configs
 	for _, appendConfig := range appendConfigs {
 		fmt.Fprintf(tmpFile, "\n# Append: %s\n", appendConfig)
-		appendData, err := os.ReadFile(appendConfig) // #nosec G304 - User-specified config file, intended to be read
+		appendData, err := os.ReadFile(appendConfig) // #nosec G304 G703 - User-specified config file, intended to be read
 		if err != nil {
 			return "", fmt.Errorf("failed to read append config %s: %w", appendConfig, err)
 		}

@@ -43,7 +43,7 @@ func isWobRunning() (bool, error) {
 
 // writePIDFile writes the PID to the PID file.
 func writePIDFile(paths *RuntimePaths, pid int) error {
-	return os.WriteFile(paths.PID, fmt.Appendf(nil, "%d\n", pid), 0o600) //nolint:gosec // PID under wob runtime dir, ownership-checked
+	return os.WriteFile(paths.PID, fmt.Appendf(nil, "%d\n", pid), 0o600) // #nosec G703 - PID file inside the ownership-checked runtime directory
 }
 
 // lookupWobBinary finds the wob binary on PATH.

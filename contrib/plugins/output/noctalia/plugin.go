@@ -294,7 +294,7 @@ func (p *Plugin) PostExecute(ctx context.Context, files []string) error {
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	args := reloadCommand()
-	_ = exec.CommandContext(cctx, args[0], args[1:]...).Run()
+	_ = exec.CommandContext(cctx, args[0], args[1:]...).Run() // #nosec G204 -- reloadCommand returns the fixed noctalia msg config-reload argv
 	return nil
 }
 
