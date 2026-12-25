@@ -13,6 +13,9 @@ on:
     paths:
       - 'docs/**'
       - '.github/workflows/docs.yml'
+      # The site build generates each plugin page from its README.
+      - 'internal/plugin/**/README.md'
+      - 'contrib/plugins/**/README.md'
 
   # Allow manual trigger
   workflow_dispatch:
