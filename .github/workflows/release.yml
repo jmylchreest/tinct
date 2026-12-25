@@ -120,7 +120,7 @@ jobs:
       # golangci-lint is pinned rather than tracking `latest`, so a new
       # release cannot turn a green branch red without a deliberate bump.
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v10
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16.0
           args: --timeout=5m
