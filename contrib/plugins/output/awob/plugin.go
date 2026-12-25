@@ -187,7 +187,7 @@ func (p *Plugin) PostExecute(ctx context.Context, files []string) error {
 
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(cctx, "awob", "force-palette", "set", palettePath).Run()
+	_ = exec.CommandContext(cctx, "awob", "force-palette", "set", palettePath).Run() // #nosec G204 -- fixed binary from LookPath above; palettePath is this plugin's own palette file
 	// Failure is non-fatal — the daemon may simply not be running yet.
 	return nil
 }

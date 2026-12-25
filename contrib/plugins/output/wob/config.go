@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -41,12 +42,12 @@ func getRuntimePaths() (*RuntimePaths, error) {
 	}
 
 	// Create runtime directory if it doesn't exist.
-	if err := os.MkdirAll(baseDir, 0o700); err != nil { //nolint:gosec // baseDir is XDG_RUNTIME_DIR or $TMPDIR/$USER-wob-runtime
+	if err := os.MkdirAll(baseDir, 0o700); err != nil { // #nosec G703 - baseDir is the wrapper's own runtime directory from WOB_RUNTIME_DIR, XDG_RUNTIME_DIR or $TMPDIR
 		return nil, fmt.Errorf("failed to create runtime directory: %w", err)
 	}
 
 	// Verify directory ownership.
-	fileInfo, err := os.Stat(baseDir) //nolint:gosec // baseDir is XDG_RUNTIME_DIR or $TMPDIR/$USER-wob-runtime
+	fileInfo, err := os.Stat(baseDir) // #nosec G703 - baseDir is the wrapper's own runtime directory from WOB_RUNTIME_DIR, XDG_RUNTIME_DIR or $TMPDIR
 	if err != nil {
 		return nil, fmt.Errorf("failed to stat runtime directory: %w", err)
 	}
@@ -64,13 +65,34 @@ func getRuntimePaths() (*RuntimePaths, error) {
 		return nil, fmt.Errorf("runtime directory not owned by current user")
 	}
 
+	pipe, err := joinRuntime(baseDir, "WOB_PIPE")
+	if err != nil {
+		return nil, err
+	}
+	config, err := joinRuntime(baseDir, "WOB_MERGED_CONFIG")
+	if err != nil {
+		return nil, err
+	}
+
 	return &RuntimePaths{
 		Dir:        baseDir,
-		Pipe:       filepath.Join(baseDir, os.Getenv("WOB_PIPE")),
-		Config:     filepath.Join(baseDir, os.Getenv("WOB_MERGED_CONFIG")),
+		Pipe:       pipe,
+		Config:     config,
 		PID:        filepath.Join(baseDir, defaultPIDFile),
 		ConfigInfo: filepath.Join(baseDir, "config.json"),
 	}, nil
+}
+
+// joinRuntime resolves a WOB_* file name inside the runtime directory. A name
+// that would escape it, such as "../../.bashrc", is refused so the wrapper
+// never creates, replaces or removes a file outside its own space.
+func joinRuntime(dir, name string) (string, error) {
+	path := filepath.Join(dir, os.Getenv(name))
+	rel, err := filepath.Rel(dir, path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%s must stay inside the runtime directory", name)
+	}
+	return path, nil
 }
 
 // saveConfigInfo saves config info to JSON file.
@@ -143,7 +165,7 @@ func mergeConfigs(paths *RuntimePaths, baseConfig string, appendConfigs []string
 	fmt.Fprintf(tmpFile, "# Base: %s\n\n", baseConfig)
 
 	// Copy base config
-	baseData, err := os.ReadFile(baseConfig) // #nosec G304 - User-specified config file, intended to be read
+	baseData, err := os.ReadFile(baseConfig) // #nosec G304 G703 - User-specified config file, intended to be read
 	if err != nil {
 		return "", fmt.Errorf("failed to read base config: %w", err)
 	}
@@ -154,7 +176,7 @@ func mergeConfigs(paths *RuntimePaths, baseConfig string, appendConfigs []string
 	// Append additional configs
 	for _, appendConfig := range appendConfigs {
 		fmt.Fprintf(tmpFile, "\n# Append: %s\n", appendConfig)
-		appendData, err := os.ReadFile(appendConfig) // #nosec G304 - User-specified config file, intended to be read
+		appendData, err := os.ReadFile(appendConfig) // #nosec G304 G703 - User-specified config file, intended to be read
 		if err != nil {
 			return "", fmt.Errorf("failed to read append config %s: %w", appendConfig, err)
 		}
