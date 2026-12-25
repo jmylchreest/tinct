@@ -13,6 +13,14 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+### Added
+
+- OpenCode output plugin: write the theme format each installed client reads. The terminal theme is V1 or V2, chosen from `opencode --version` and overridable with `--opencode.format`, and a Desktop theme is written to `tinct-desktop.json` when the Desktop app is installed natively or as a Flatpak.
+
+### Changed
+
+- The OpenCode V2 theme reproduces the client's default V1 migration, so moving a theme from V1 to V2 keeps its colours. A Flatpak install also gets a copy under its sandbox config directory.
+
 ## [0.6.2]
 *2026-12-09*
 

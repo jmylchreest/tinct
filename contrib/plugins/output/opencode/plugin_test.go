@@ -67,6 +67,74 @@ func newTestPalette(themeType string) tinctplugin.PaletteData {
 	}
 }
 
+// newLightTestPalette returns a light palette with the same roles as
+// newTestPalette, so dual-theme tests exercise two genuinely different
+// appearances instead of one palette labelled twice.
+func newLightTestPalette() tinctplugin.PaletteData {
+	colours := map[string]tinctplugin.CategorisedColour{
+		// Core
+		"background":      {Hex: "#eff1f5", RGB: tinctplugin.RGBColour{R: 239, G: 241, B: 245}},
+		"backgroundMuted": {Hex: "#e6e9ef", RGB: tinctplugin.RGBColour{R: 230, G: 233, B: 239}},
+		"foreground":      {Hex: "#4c4f69", RGB: tinctplugin.RGBColour{R: 76, G: 79, B: 105}},
+		"foregroundMuted": {Hex: "#6c6f85", RGB: tinctplugin.RGBColour{R: 108, G: 111, B: 133}},
+
+		// Surface / container hierarchy
+		"surface":              {Hex: "#ccd0da", RGB: tinctplugin.RGBColour{R: 204, G: 208, B: 218}},
+		"surfaceContainer":     {Hex: "#bcc0cc", RGB: tinctplugin.RGBColour{R: 188, G: 192, B: 204}},
+		"surfaceContainerLow":  {Hex: "#dce0e8", RGB: tinctplugin.RGBColour{R: 220, G: 224, B: 232}},
+		"surfaceContainerHigh": {Hex: "#acb0be", RGB: tinctplugin.RGBColour{R: 172, G: 176, B: 190}},
+		"onSurface":            {Hex: "#4c4f69", RGB: tinctplugin.RGBColour{R: 76, G: 79, B: 105}},
+		"onSurfaceVariant":     {Hex: "#6c6f85", RGB: tinctplugin.RGBColour{R: 108, G: 111, B: 133}},
+
+		// Borders / outlines
+		"outline":        {Hex: "#9ca0b0", RGB: tinctplugin.RGBColour{R: 156, G: 160, B: 176}},
+		"outlineVariant": {Hex: "#bcc0cc", RGB: tinctplugin.RGBColour{R: 188, G: 192, B: 204}},
+		"borderMuted":    {Hex: "#acb0be", RGB: tinctplugin.RGBColour{R: 172, G: 176, B: 190}},
+
+		// Accents
+		"accent1": {Hex: "#1e66f5", RGB: tinctplugin.RGBColour{R: 30, G: 102, B: 245}},
+		"accent2": {Hex: "#7287fd", RGB: tinctplugin.RGBColour{R: 114, G: 135, B: 253}},
+		"accent3": {Hex: "#179299", RGB: tinctplugin.RGBColour{R: 23, G: 146, B: 153}},
+		"accent4": {Hex: "#8839ef", RGB: tinctplugin.RGBColour{R: 136, G: 57, B: 239}},
+
+		// Semantic
+		"danger":  {Hex: "#d20f39", RGB: tinctplugin.RGBColour{R: 210, G: 15, B: 57}},
+		"warning": {Hex: "#df8e1d", RGB: tinctplugin.RGBColour{R: 223, G: 142, B: 29}},
+		"success": {Hex: "#40a02b", RGB: tinctplugin.RGBColour{R: 64, G: 160, B: 43}},
+		"info":    {Hex: "#04a5e5", RGB: tinctplugin.RGBColour{R: 4, G: 165, B: 229}},
+	}
+
+	allColours := make([]tinctplugin.CategorisedColour, 0, len(colours))
+	i := 0
+	for role, cc := range colours {
+		cc.Role = role
+		cc.Index = i
+		colours[role] = cc
+		allColours = append(allColours, cc)
+		i++
+	}
+
+	return tinctplugin.PaletteData{
+		Colours:    colours,
+		AllColours: allColours,
+		ThemeType:  "light",
+		Verbose:    false,
+	}
+}
+
+// newV1TestPlugin returns a plugin pinned to the V1 terminal format with
+// Desktop output off, so tests do not depend on which OpenCode clients the
+// machine running them happens to have installed.
+func newV1TestPlugin() *Plugin {
+	return &Plugin{
+		version: "1.0.0",
+		commit:  "test",
+		date:    "2024-01-01",
+		format:  "v1",
+		desktop: "off",
+	}
+}
+
 func TestPlugin_GetMetadata(t *testing.T) {
 	p := &Plugin{
 		version: "1.0.0",
@@ -100,11 +168,14 @@ func TestPlugin_GetFlagHelp(t *testing.T) {
 	if flags == nil {
 		t.Fatal("expected non-nil slice")
 	}
-	if len(flags) != 1 {
-		t.Fatalf("expected 1 flag, got %d", len(flags))
+	if len(flags) != 3 {
+		t.Fatalf("expected 3 flags, got %d", len(flags))
 	}
-	if flags[0].Name != "output-dir" {
-		t.Errorf("expected flag name 'output-dir', got %q", flags[0].Name)
+	wantFlags := []string{"output-dir", "format", "desktop"}
+	for i, want := range wantFlags {
+		if flags[i].Name != want {
+			t.Errorf("expected flag %d to be %q, got %q", i, want, flags[i].Name)
+		}
 	}
 }
 
@@ -183,7 +254,7 @@ func TestPlugin_Generate_DarkTheme(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -289,7 +360,7 @@ func TestPlugin_Generate_LightTheme(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("light")
 
 	ctx := context.Background()
@@ -330,7 +401,7 @@ func TestPlugin_Generate_DiffColors(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -390,7 +461,7 @@ func TestPlugin_Generate_SyntaxHighlighting(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -444,7 +515,7 @@ func TestPlugin_Generate_MarkdownTokens(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -488,12 +559,8 @@ func TestPlugin_Generate_CustomOutputDir(t *testing.T) {
 	tmpDir := t.TempDir()
 	outputDir := filepath.Join(tmpDir, "custom", "themes")
 
-	p := &Plugin{
-		version:   "1.0.0",
-		commit:    "test",
-		date:      "2024-01-01",
-		outputDir: outputDir,
-	}
+	p := newV1TestPlugin()
+	p.outputDir = outputDir
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -544,7 +611,7 @@ func TestPlugin_Generate_DualTheme(t *testing.T) {
 		ThemeType:  "light",
 	}
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	ctx := context.Background()
 	files, err := p.Generate(ctx, palette)
 	if err != nil {
@@ -594,7 +661,7 @@ func TestPlugin_Generate_ValidJSON(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -641,7 +708,7 @@ func TestPlugin_Generate_AllDefsAreHexColors(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("HOME", tmpDir)
 
-	p := &Plugin{version: "1.0.0", commit: "test", date: "2024-01-01"}
+	p := newV1TestPlugin()
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
@@ -675,12 +742,8 @@ func TestPlugin_Generate_CreatesThemesDir(t *testing.T) {
 	tmpDir := t.TempDir()
 	outputDir := filepath.Join(tmpDir, "deeply", "nested", "themes")
 
-	p := &Plugin{
-		version:   "1.0.0",
-		commit:    "test",
-		date:      "2024-01-01",
-		outputDir: outputDir,
-	}
+	p := newV1TestPlugin()
+	p.outputDir = outputDir
 	palette := newTestPalette("dark")
 
 	ctx := context.Background()
