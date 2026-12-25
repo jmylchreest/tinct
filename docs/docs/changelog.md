@@ -13,6 +13,31 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [0.6.3]
+*2026-12-25*
+
+### Added
+
+- OpenCode output plugin: write the theme format each installed client reads. The terminal theme is V1 or V2, chosen from `opencode --version` and overridable with `--opencode.format`, and a Desktop theme is written to `tinct-desktop.json` when the Desktop app is installed natively or as a Flatpak.
+- `tinct recolour` renders a wallpaper from a palette while keeping its composition. Masks follow colour and connectivity and are cached per source image, and `generate --recolour` passes matching primary and alternate wallpapers to theme plugins. The command, the generate flag, palette option keys and the `tinct.toml` table also accept the `recolor` spelling.
+- The file input plugin reads a palette from stdin with `--file.path -`, and input plugins write their progress messages to stderr so a palette can be piped into `recolour`.
+
+### Changed
+
+- The OpenCode V2 theme reproduces the client's default V1 migration, so moving a theme from V1 to V2 keeps its colours. A Flatpak install also gets a copy under its sandbox config directory.
+- Building from source requires Go 1.26.12 or newer, because the Colophon dependency declares that patch release.
+- The file input plugin validates role names in a JSON palette. An unknown role is now an error instead of loading an empty colour.
+- The wob wrapper keeps `WOB_PIPE` and `WOB_MERGED_CONFIG` inside its runtime directory. A value that resolves outside it is refused.
+
+### Added
+
+- feat(recolour): add the recolour command and generate integration (#65) (f575ba5)
+- feat(opencode): write V2 and Desktop themes (#62) (462cfeb)
+
+### Fixed
+
+- fix(contrib): triage the plugin findings from the new gosec scan (#67) (8da3109)
+
 ## [0.6.2]
 *2026-12-09*
 
