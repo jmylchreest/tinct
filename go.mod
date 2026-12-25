@@ -8,7 +8,7 @@ require (
 	github.com/google/go-github/v93 v93.0.0
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.8.0
-	github.com/jmylchreest/colophon v0.0.48
+	github.com/jmylchreest/colophon v0.0.53
 	github.com/jmylchreest/statsfactory/packages/sdk-go v0.0.0-20260609230132-bf9e155d8714
 	github.com/mitchellh/go-ps v1.0.0
 	github.com/spf13/cobra v1.10.2
