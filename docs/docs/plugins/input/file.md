@@ -43,7 +43,7 @@ No credentials, no network, no external prerequisites. You provide either `--fil
 
 ### File formats
 
-**JSON** — a tinct `CategorisedPalette` (the format `tinct extract -f json` and the `markdown` output plugin produce). The reader rebuilds colours from their hex values. Pass `--file.path -` to read JSON or text from stdin.
+**JSON** — a tinct `CategorisedPalette` (the format `tinct extract -f json` and the `markdown` output plugin produce). The reader rebuilds colours from their hex values and rejects a role name under `colours` that Tinct does not know. Pass `--file.path -` to read JSON or text from stdin.
 
 **Text** — one entry per line. Blank lines and lines starting with `#` are ignored. Omit the `#` on bare hex lines. Each line is either a bare hex value or `role=hex`:
 
@@ -100,7 +100,7 @@ The role name isn't in the recognised set above. Check the spelling against the 
 
 ### Roles loaded from JSON don't match what was generated
 
-The JSON format expects a tinct `CategorisedPalette`. Hand-edited JSON with a different shape (e.g. a raw `{"colors": [...]}` array) won't carry role hints; it falls through to the auto-categoriser. Use the text format with explicit `role=hex` lines instead, or use [`remote-json`](./remote-json.md) for arbitrary JSON shapes.
+The JSON format expects a tinct `CategorisedPalette`. Hand-edited JSON with a different shape (e.g. a raw `{"colors": [...]}` object) has no colours for the reader and fails with `no colors provided`. Use the text format with explicit `role=hex` lines instead, or use [`remote-json`](./remote-json.md) for arbitrary JSON shapes.
 
 ## Related plugins
 
