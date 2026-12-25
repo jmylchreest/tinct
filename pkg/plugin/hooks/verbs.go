@@ -33,8 +33,8 @@ func runExecVerb(ctx context.Context, args []string, hctx Context) {
 		}
 		return
 	}
-	cmd := subprocess.CommandContext(ctx, args[0], args[1:]...)
+	cmd := subprocess.CommandContext(ctx, args[0], args[1:]...) // #nosec G602 -- the empty slice returned above
 	if err := cmd.Run(); err != nil && hctx.Verbose {
-		fmt.Fprintf(hctx.logOutput(), "%swarning: %s failed: %v\n", hctx.logPrefix(), args[0], err)
+		fmt.Fprintf(hctx.logOutput(), "%swarning: %s failed: %v\n", hctx.logPrefix(), args[0], err) // #nosec G602 -- the empty slice returned above
 	}
 }

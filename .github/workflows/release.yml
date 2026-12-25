@@ -120,9 +120,9 @@ jobs:
       # golangci-lint is pinned rather than tracking `latest`, so a new
       # release cannot turn a green branch red without a deliberate bump.
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
           args: --timeout=5m
 
       - name: Run go vet
@@ -153,7 +153,7 @@ jobs:
           cache: true
 
       - name: Run Gosec Security Scanner
-        uses: securego/gosec@v2.30.0
+        uses: securego/gosec@v2.31.0
         with:
           args: "-fmt sarif -out gosec-results.sarif -no-fail ./..."
         continue-on-error: true
@@ -182,7 +182,7 @@ jobs:
       - name: Run Gosec on contrib plugin modules
         run: |
           set -uo pipefail
-          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.31.0
           mkdir -p gosec-contrib
           scans=()
           for mod in $(find contrib -name go.mod | sort); do

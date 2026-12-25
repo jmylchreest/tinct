@@ -21,7 +21,7 @@
     "@docusaurus/preset-classic": "3.10.2",
     "@mdx-js/react": "^3.1.1",
     "clsx": "^2.1.1",
-    "glob": "^15.0.8",
+    "glob": "^15.0.14",
     "gray-matter": "^4.0.3",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.3.1",
