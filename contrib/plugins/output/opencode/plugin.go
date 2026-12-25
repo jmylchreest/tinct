@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"text/template"
@@ -24,6 +26,9 @@ var templatesFS embed.FS
 const (
 	themeTypeDark  = "dark"
 	themeTypeLight = "light"
+
+	// themeFileName is the primary theme in both terminal formats.
+	themeFileName = "tinct.json"
 )
 
 // Plugin implements the tinct OutputPlugin interface for OpenCode themes.
@@ -32,14 +37,31 @@ type Plugin struct {
 	commit    string
 	date      string
 	outputDir string
+
+	// format and desktop hold the raw flag values: "", "auto", "v1" or "v2" for
+	// the terminal format and "", "auto", "on" or "off" for the Desktop file.
+	// They are resolved on every run so a client upgraded since the last run is
+	// picked up without any extra configuration.
+	format  string
+	desktop string
 }
 
 func (p *Plugin) outputDirs(fallback bool) ([]string, error) {
 	if p.outputDir != "" {
 		return []string{p.outputDir}, nil
 	}
-	return paths.EditorThemeDirs("opencode", fallback)
+	dirs, err := paths.EditorThemeDirs("opencode", fallback)
+	if err != nil {
+		return nil, err
+	}
+	// The Flatpak sandbox cannot see the native themes directory, so an
+	// installed Flatpak gets its own copy.
+	if dir := flatpakThemesDir(); dir != "" && !slices.Contains(dirs, dir) {
+		dirs = append(dirs, dir)
+	}
+	return dirs, nil
 }
+
 func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
 	if dir, ok := req.Args["output-dir"].(string); ok {
 		p.outputDir = dir
@@ -51,29 +73,76 @@ func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
 		}
 		p.outputDir = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p.outputDir, "~"), "/"))
 	}
+
+	if raw, ok := req.Args["format"]; ok {
+		value, err := flagString(raw)
+		if err != nil {
+			return fmt.Errorf("--opencode.format: %w", err)
+		}
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "", "auto":
+			p.format = "auto"
+		case "v1", "v2":
+			p.format = strings.ToLower(strings.TrimSpace(value))
+		default:
+			return fmt.Errorf("--opencode.format: expected auto, v1 or v2, got %q", value)
+		}
+	}
+
+	if raw, ok := req.Args["desktop"]; ok {
+		value, err := flagString(raw)
+		if err != nil {
+			return fmt.Errorf("--opencode.desktop: %w", err)
+		}
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "", "auto":
+			p.desktop = "auto"
+		case "on", "true", "yes", "1":
+			p.desktop = "on"
+		case "off", "false", "no", "0":
+			p.desktop = "off"
+		default:
+			return fmt.Errorf("--opencode.desktop: expected auto, on or off, got %q", value)
+		}
+	}
+
 	return nil
 }
 
-// Generate creates an OpenCode theme JSON file from the palette data.
-func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+// flagString accepts the string and boolean forms a host may pass for a plugin
+// flag, so a flag works whether the host parses it as a string or a switch.
+func flagString(raw any) (string, error) {
+	switch v := raw.(type) {
+	case string:
+		return v, nil
+	case bool:
+		if v {
+			return "on", nil
+		}
+		return "off", nil
+	default:
+		return "", fmt.Errorf("expected a string, got %T", raw)
+	}
+}
+
+// Generate writes the themes the installed OpenCode clients can read. The V1
+// template is always rendered first: it is the single place that maps tinct's
+// roles onto OpenCode tokens, and both the V2 and the Desktop theme are derived
+// from its output, so a custom template override carries over to every format.
+func (p *Plugin) Generate(ctx context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
 	// Load and parse template.
 	tmpl, err := p.loadTemplate(palette.Verbose)
 	if err != nil {
 		return nil, err
 	}
 
-	// Generate theme data for the primary palette.
-	themeData := convertPaletteDataToThemeData(palette)
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, themeData); err != nil {
-		return nil, fmt.Errorf("failed to execute template: %w", err)
+	primary, err := renderTheme(tmpl, palette)
+	if err != nil {
+		return nil, err
 	}
 
-	content := buf.Bytes()
-
-	// If we have dual-theme support (alternate light/dark), generate a second
-	// theme file so OpenCode can auto-detect based on terminal background.
+	var alternate []byte
+	alternateType := ""
 	if palette.AlternateTheme != nil {
 		if palette.Verbose {
 			fmt.Fprintf(os.Stderr, "   Generating dual-theme (light + dark)\n")
@@ -85,36 +154,187 @@ func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (m
 			ThemeType:  palette.AlternateTheme.ThemeType,
 			Verbose:    palette.Verbose,
 		}
-		altThemeData := convertPaletteDataToThemeData(alternatePaletteData)
-
-		var altBuf bytes.Buffer
-		if err := tmpl.Execute(&altBuf, altThemeData); err != nil {
+		if alternate, err = renderTheme(tmpl, alternatePaletteData); err != nil {
 			return nil, fmt.Errorf("failed to generate alternate theme: %w", err)
 		}
-
-		// Write both theme files.
-		files, err := p.writeThemeFiles(content)
-		if err != nil {
-			return nil, err
-		}
-
-		// Determine alternate filename based on theme type.
-		altSuffix := themeTypeLight
-		if palette.AlternateTheme.ThemeType == themeTypeDark {
-			altSuffix = themeTypeDark
-		}
-
-		altFiles, err := p.writeThemeFilesWithName(altBuf.Bytes(), fmt.Sprintf("tinct-%s.json", altSuffix))
-		if err != nil {
-			return nil, err
-		}
-
-		maps.Copy(files, altFiles)
-
-		return files, nil
+		alternateType = palette.AlternateTheme.ThemeType
 	}
 
-	return p.writeThemeFiles(content)
+	format, formatReason, err := resolveTerminalFormat(ctx, p.format)
+	if err != nil {
+		return nil, err
+	}
+	desktop, desktopReason := resolveDesktop(p.desktop)
+	if palette.Verbose {
+		fmt.Fprintf(os.Stderr, "   Terminal theme format: %s (%s)\n", format, formatReason)
+		fmt.Fprintf(os.Stderr, "   Desktop theme: %t (%s)\n", desktop, desktopReason)
+	}
+
+	files := make(map[string][]byte)
+
+	switch format {
+	case formatV1:
+		// V1 has no single file that carries both appearances, so the alternate
+		// palette is written as a second theme the user can switch to.
+		primaryFiles, err := p.writeThemeFiles(primary)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, primaryFiles)
+
+		if alternate != nil {
+			altSuffix := themeTypeLight
+			if alternateType == themeTypeDark {
+				altSuffix = themeTypeDark
+			}
+			altFiles, err := p.writeThemeFilesWithName(alternate, fmt.Sprintf("tinct-%s.json", altSuffix))
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(files, altFiles)
+		}
+	case formatV2:
+		theme, err := buildV2Theme(primary, alternate, palette.ThemeType, alternateType)
+		if err != nil {
+			return nil, err
+		}
+		content, err := marshalTheme(theme)
+		if err != nil {
+			return nil, err
+		}
+		// V2 carries both appearances in one file, so the alternate palette
+		// never needs a second theme.
+		v2Files, err := p.writeThemeFilesWithName(content, themeFileName)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, v2Files)
+	}
+
+	if desktop {
+		theme, err := buildDesktopThemeFile(primary, alternate, palette.ThemeType, alternateType)
+		if err != nil {
+			return nil, err
+		}
+		content, err := marshalTheme(theme)
+		if err != nil {
+			return nil, err
+		}
+		desktopFiles, err := p.writeThemeFilesWithName(content, desktopThemeFile)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, desktopFiles)
+	}
+
+	p.noteLeftoverFiles(palette.Verbose, files)
+
+	return files, nil
+}
+
+// knownThemeFiles are every file name this plugin can write.
+var knownThemeFiles = []string{themeFileName, "tinct-dark.json", "tinct-light.json", desktopThemeFile}
+
+// noteLeftoverFiles reports theme files an earlier run wrote in a different
+// format. The plugin only writes, so switching formats leaves the old files in
+// place and the clients keep listing them.
+func (p *Plugin) noteLeftoverFiles(verbose bool, written map[string][]byte) {
+	if !verbose {
+		return
+	}
+	dirs, err := p.outputDirs(true)
+	if err != nil {
+		return
+	}
+	for _, dir := range dirs {
+		for _, name := range knownThemeFiles {
+			path := filepath.Join(dir, name)
+			if _, ok := written[path]; ok {
+				continue
+			}
+			if _, err := os.Stat(path); err == nil {
+				fmt.Fprintf(os.Stderr, "   Note: %s was written by an earlier run in another format; remove it if you no longer want it listed\n", path)
+			}
+		}
+	}
+}
+
+// renderTheme executes the V1 template for one palette.
+func renderTheme(tmpl *template.Template, palette tinctplugin.PaletteData) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, convertPaletteDataToThemeData(palette)); err != nil {
+		return nil, fmt.Errorf("failed to execute template: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// resolveModePair resolves the light and dark token sets from the rendered V1
+// themes. With a single palette both modes resolve from the same document,
+// which is what makes the V2 output collapse to one mode.
+func resolveModePair(primary, alternate []byte, primaryType, alternateType string) (light, dark *v1Resolved, err error) {
+	primaryDoc, err := parseV1Theme(primary)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	lightDoc, darkDoc := primaryDoc, primaryDoc
+	if alternate != nil {
+		alternateDoc, err := parseV1Theme(alternate)
+		if err != nil {
+			return nil, nil, err
+		}
+		switch {
+		case alternateType == themeTypeLight:
+			lightDoc = alternateDoc
+		case alternateType == themeTypeDark:
+			darkDoc = alternateDoc
+		case primaryType == themeTypeDark:
+			lightDoc = alternateDoc
+		default:
+			darkDoc = alternateDoc
+		}
+	}
+
+	if light, err = resolveV1(lightDoc, themeTypeLight); err != nil {
+		return nil, nil, err
+	}
+	if dark, err = resolveV1(darkDoc, themeTypeDark); err != nil {
+		return nil, nil, err
+	}
+	return light, dark, nil
+}
+
+func buildV2Theme(primary, alternate []byte, primaryType, alternateType string) (*v2Theme, error) {
+	light, dark, err := resolveModePair(primary, alternate, primaryType, alternateType)
+	if err != nil {
+		return nil, err
+	}
+	return convertV2(light, dark)
+}
+
+func buildDesktopThemeFile(primary, alternate []byte, primaryType, alternateType string) (*desktopTheme, error) {
+	light, dark, err := resolveModePair(primary, alternate, primaryType, alternateType)
+	if err != nil {
+		return nil, err
+	}
+	if alternate == nil {
+		// The Desktop app requires both variants, so the appearance tinct did
+		// not generate is derived from the one it did.
+		if primaryType == themeTypeLight {
+			dark = desktopCounterpart(light)
+		} else {
+			light = desktopCounterpart(dark)
+		}
+	}
+	return buildDesktopTheme(light, dark)
+}
+
+func marshalTheme(theme any) ([]byte, error) {
+	data, err := json.MarshalIndent(theme, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode theme: %w", err)
+	}
+	return append(data, '\n'), nil
 }
 
 // loadTemplate loads and parses the OpenCode theme template.
@@ -228,7 +448,7 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 			ResolvedOutputDirs:      dirs,
 			DefaultOutputDir:        "~/.config/opencode/themes",
 			AlternateGeneratedFiles: map[string][]string{"dark": {"tinct-dark.json"}, "light": {"tinct-light.json"}},
-			GeneratedFiles:          []string{"tinct.json"},
+			GeneratedFiles:          []string{themeFileName, desktopThemeFile},
 			Pattern:                 "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
 				Method:             "none",
@@ -247,6 +467,20 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Type:        "string",
 			Default:     "auto-detected",
 			Description: "Output directory for OpenCode theme files (default: auto-detects ~/.config/opencode/themes)",
+			Required:    false,
+		},
+		{
+			Name:        "format",
+			Type:        "string",
+			Default:     "auto",
+			Description: "Terminal theme format: auto, v1 or v2 (default: auto-detects the installed OpenCode version)",
+			Required:    false,
+		},
+		{
+			Name:        "desktop",
+			Type:        "string",
+			Default:     "auto",
+			Description: "Write an OpenCode Desktop theme file: auto, on or off (default: auto-detects the Desktop app)",
 			Required:    false,
 		},
 	}
