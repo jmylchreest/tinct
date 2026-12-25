@@ -1,6 +1,6 @@
 module github.com/jmylchreest/tinct/contrib/plugins/output/awob
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/hashicorp/go-hclog v1.6.3

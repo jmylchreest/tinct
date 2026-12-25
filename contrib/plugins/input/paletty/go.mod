@@ -1,6 +1,6 @@
 module github.com/jmylchreest/tinct/contrib/plugins/input/paletty
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/hashicorp/go-plugin v1.8.0

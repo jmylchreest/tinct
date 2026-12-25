@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.x'
+          check-latest: true
       - name: Test Noctalia IPC discovery and generation policy
         run: go test ./internal/thememanager ./internal/cli -run "TestDiscover|TestGenerateReportsManagedOutput"
       - name: Build Tinct and verify the pinned Matugen release
