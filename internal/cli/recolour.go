@@ -71,7 +71,7 @@ type wallpaperState struct {
 func statePath() string { return filepath.Join(paths.XDGDataDir(), "tinct", "wallpaper.json") }
 func lastWallpaper() wallpaperState {
 	var state wallpaperState
-	b, err := os.ReadFile(statePath())
+	b, err := os.ReadFile(statePath()) // #nosec G304 -- Path under the XDG data dir, derived from the application name
 	if err == nil {
 		if json.Unmarshal(b, &state) != nil {
 			return wallpaperState{}
@@ -209,7 +209,7 @@ func readPalette(cmd *cobra.Command, path string) (*colour.CategorisedPalette, r
 	if path == "" || path == "-" {
 		data, err = io.ReadAll(cmd.InOrStdin())
 	} else {
-		data, err = os.ReadFile(loader.ExpandTilde(path))
+		data, err = os.ReadFile(loader.ExpandTilde(path)) // #nosec G304 -- Palette path from --palette, intended to be read
 	}
 	if err != nil {
 		return nil, nil, err
@@ -308,7 +308,7 @@ func (t *treatment) configure(cmd *cobra.Command, settings map[string]any) error
 }
 
 func copyEdition(src, out string) (string, error) {
-	data, e := os.ReadFile(src)
+	data, e := os.ReadFile(src) // #nosec G304 -- Edition path produced by this command's own cache
 	if e != nil {
 		return "", e
 	}
@@ -316,7 +316,7 @@ func copyEdition(src, out string) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	f, e := os.OpenFile(first, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, e := os.OpenFile(first, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- New file at the user's --output path, created exclusively
 	if e != nil {
 		return "", e
 	}

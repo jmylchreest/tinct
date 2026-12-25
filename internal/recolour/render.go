@@ -86,7 +86,7 @@ func Open(path, root string, persist bool) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- Wallpaper path supplied by the user
 	if err != nil {
 		return nil, err
 	}
@@ -165,13 +165,13 @@ func (s *Session) buildMasks(persist bool) (*Session, error) {
 }
 
 func (s *Session) loadMasks() bool {
-	data, err := os.ReadFile(filepath.Join(s.dir, "source.json"))
+	data, err := os.ReadFile(filepath.Join(s.dir, "source.json")) // #nosec G304 -- Cache path derived from the source digest
 	var meta source
 	if err != nil || json.Unmarshal(data, &meta) != nil || meta.SHA != s.SHA || art.Validate(meta.Palette) != nil {
 		return false
 	}
 	read := func(name string) []byte {
-		b, err := os.ReadFile(filepath.Join(s.dir, name+".png"))
+		b, err := os.ReadFile(filepath.Join(s.dir, name+".png")) // #nosec G304 -- Cache path derived from the source digest
 		if err != nil || digest(b) != meta.Hashes[name] {
 			return nil
 		}
@@ -273,12 +273,12 @@ func (s *Session) saveMasks(masks map[string][]byte) error {
 }
 
 func cachedEdition(base string) bool {
-	data, err := os.ReadFile(base + ".json")
+	data, err := os.ReadFile(base + ".json") // #nosec G304 -- Cache path derived from the source digest
 	var prior edition
 	if err != nil || json.Unmarshal(data, &prior) != nil {
 		return false
 	}
-	b, err := os.ReadFile(base + ".png")
+	b, err := os.ReadFile(base + ".png") // #nosec G304 -- Cache path derived from the source digest
 	return err == nil && digest(b) == prior.ImageSHA
 }
 
