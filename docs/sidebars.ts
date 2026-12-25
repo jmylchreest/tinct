@@ -43,6 +43,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'commands/generate',
         'commands/extract',
+        'commands/recolour',
         'commands/plugins',
         'commands/files',
       ],

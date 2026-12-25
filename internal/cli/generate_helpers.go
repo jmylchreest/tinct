@@ -361,13 +361,13 @@ func determineThemeType(inputPlugin input.Plugin) colour.ThemeType {
 func handlePaletteOutput(palette *colour.CategorisedPalette) error {
 	// Show preview if requested.
 	if generatePreview {
-		fmt.Println()
-		fmt.Println(palette.StringWithPreview(true))
-		fmt.Println()
+		fmt.Fprintln(generationOutput())
+		fmt.Fprintln(generationOutput(), palette.StringWithPreview(true))
+		fmt.Fprintln(generationOutput())
 	}
 
 	// Save palette if requested.
-	if generateSavePalette != "" {
+	if generateSavePalette != "" && generateSavePalette != "-" {
 		if err := savePalette(palette, generateSavePalette); err != nil {
 			return fmt.Errorf("failed to save palette: %w", err)
 		}
@@ -580,7 +580,7 @@ func shouldSkipFromPreHook(ctx context.Context, plugin output.Plugin, exec *plug
 }
 
 // generateAndWriteFiles generates files from plugins and writes them to disk.
-func generateAndWriteFiles(executions []pluginExecution, palette, alternatePalette *colour.CategorisedPalette, wallpaperPath, wallpaperRawPath string) int {
+func generateAndWriteFiles(executions []pluginExecution, palette, alternatePalette *colour.CategorisedPalette, wallpaperPath, wallpaperRawPath, alternatePath string) int {
 	successCount := 0
 	firstOutputPlugin := true
 
@@ -595,7 +595,7 @@ func generateAndWriteFiles(executions []pluginExecution, palette, alternatePalet
 			firstOutputPlugin = false
 		}
 
-		if processPluginGeneration(exec, palette, alternatePalette, wallpaperPath, wallpaperRawPath) {
+		if processPluginGeneration(exec, palette, alternatePalette, wallpaperPath, wallpaperRawPath, alternatePath) {
 			successCount++
 		}
 	}
@@ -604,7 +604,7 @@ func generateAndWriteFiles(executions []pluginExecution, palette, alternatePalet
 }
 
 // processPluginGeneration generates and writes files for a single plugin.
-func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *colour.CategorisedPalette, wallpaperPath, wallpaperRawPath string) bool {
+func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *colour.CategorisedPalette, wallpaperPath, wallpaperRawPath, alternatePath string) bool {
 	plugin := exec.plugin
 
 	if generateVerbose {
@@ -619,7 +619,11 @@ func processPluginGeneration(exec *pluginExecution, palette, alternatePalette *c
 	if dualThemePlugin, ok := plugin.(output.DualThemePlugin); ok && alternatePalette != nil {
 		// Generate both themes
 		primaryThemeData := colour.NewThemeData(palette, wallpaperPath, wallpaperRawPath, "")
-		alternateThemeData := colour.NewThemeData(alternatePalette, wallpaperPath, wallpaperRawPath, "")
+		alternateRaw := wallpaperRawPath
+		if alternatePath != wallpaperPath {
+			alternateRaw = alternatePath
+		}
+		alternateThemeData := colour.NewThemeData(alternatePalette, alternatePath, alternateRaw, "")
 
 		files, err = dualThemePlugin.GenerateDualTheme(primaryThemeData, alternateThemeData)
 		if err != nil {
@@ -678,9 +682,9 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 		// Track it in the manifest but don't re-write it.
 		if content == nil { //nolint:nestif
 			if generateDryRun {
-				exec.report(os.Stdout, "Plugin file", fullPath)
+				exec.report(generationOutput(), "Plugin file", fullPath)
 			} else {
-				exec.report(os.Stdout, "Plugin file", fullPath)
+				exec.report(generationOutput(), "Plugin file", fullPath)
 				exec.writtenFiles = append(exec.writtenFiles, fullPath)
 
 				// Record file in manifest for tracking (read content from disk for hashing).
@@ -703,7 +707,7 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 		}
 
 		if generateDryRun { //nolint:nestif
-			exec.report(os.Stdout, "Would write", fmt.Sprintf("%s (%d bytes)", fullPath, len(content)))
+			exec.report(generationOutput(), "Would write", fmt.Sprintf("%s (%d bytes)", fullPath, len(content)))
 		} else {
 			// Check for untracked file protection.
 			if generateManifestManager != nil && !generateForce {
@@ -723,7 +727,7 @@ func writePluginFiles(exec *pluginExecution, plugin output.Plugin, files map[str
 				exec.skipReason = fmt.Sprintf("write failed: %v", err)
 				return false
 			}
-			exec.report(os.Stdout, "Wrote", fmt.Sprintf("%s (%d bytes)", fullPath, len(content)))
+			exec.report(generationOutput(), "Wrote", fmt.Sprintf("%s (%d bytes)", fullPath, len(content)))
 			exec.writtenFiles = append(exec.writtenFiles, fullPath)
 
 			// Record file in manifest for tracking.
@@ -797,9 +801,9 @@ func printGenerationSummary(successCount int, executions []pluginExecution) erro
 		return nil
 	}
 
-	fmt.Println()
+	fmt.Fprintln(generationOutput())
 	if successCount > 0 {
-		fmt.Printf(" Done! Generated %d output plugin(s)\n", successCount)
+		fmt.Fprintf(generationOutput(), " Done! Generated %d output plugin(s)\n", successCount)
 		return nil
 	}
 
@@ -822,4 +826,11 @@ func printGenerationSummary(successCount int, executions []pluginExecution) erro
 	}
 
 	return fmt.Errorf("no output plugins succeeded")
+}
+
+func generationOutput() io.Writer {
+	if generateSavePalette == "-" {
+		return os.Stderr
+	}
+	return os.Stdout
 }

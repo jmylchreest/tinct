@@ -2,11 +2,15 @@
 package file
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"image/color"
+	"io"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,6 +19,7 @@ import (
 	"github.com/jmylchreest/tinct/internal/colour"
 	"github.com/jmylchreest/tinct/internal/plugin/input"
 	"github.com/jmylchreest/tinct/internal/version"
+	pkgcolour "github.com/jmylchreest/tinct/pkg/colour"
 )
 
 // Plugin implements the input.Plugin interface for file-based palette loading.
@@ -47,7 +52,7 @@ func (p *Plugin) Version() string {
 
 // RegisterFlags registers plugin-specific flags with the cobra command.
 func (p *Plugin) RegisterFlags(cmd *cobra.Command) {
-	cmd.Flags().StringVar(&p.path, "file.path", "", "Path to palette file (JSON or text, optional)")
+	cmd.Flags().StringVar(&p.path, "file.path", "", "Palette file (JSON or text, - for stdin)")
 	cmd.Flags().StringArrayVar(&p.colourOverrides, "colour", []string{}, "Colour override (role=hex, repeatable)")
 }
 
@@ -71,7 +76,7 @@ func (p *Plugin) Validate() error {
 // GetFlagHelp returns help information for all plugin flags.
 func (p *Plugin) GetFlagHelp() []input.FlagHelp {
 	return []input.FlagHelp{
-		{Name: "file.path", Type: "string", Default: "", Description: "Path to palette file (JSON or text, optional)", Required: false},
+		{Name: "file.path", Type: "string", Default: "", Description: "Palette file (JSON or text, - for stdin)", Required: false},
 		{Name: "colour", Type: "stringArray", Default: "[]", Description: "Colour override (role=hex, repeatable)", Required: false},
 	}
 }
@@ -137,33 +142,55 @@ func (p *Plugin) Generate(_ context.Context, opts input.GenerateOptions) (*colou
 // loadFromFile loads colors from a JSON or text file.
 // Returns colors and optional role hints.
 func (p *Plugin) loadFromFile(path string) ([]color.Color, map[colour.Role]int, error) {
-	data, err := os.ReadFile(path) // #nosec G304 - User-specified input file, intended to be read
+	var data []byte
+	var err error
+	if path == "-" {
+		data, err = io.ReadAll(os.Stdin)
+	} else {
+		data, err = os.ReadFile(path)
+	} // #nosec G304 - User-specified input file, intended to be read
 	if err != nil {
 		return nil, nil, err
 	}
 
-	// Try JSON first (categorised palette format).
-	var categorised colour.CategorisedPalette
-	if err := json.Unmarshal(data, &categorised); err == nil {
-		// Extract colors and role hints from categorised palette.
-		colors := make([]color.Color, 0)
-		roleHints := make(map[colour.Role]int)
+	return Parse(data)
+}
 
-		for role, catColor := range categorised.Colours {
-			roleHints[role] = len(colors)
-			colors = append(colors, catColor.Colour)
-		}
-
-		// Also add any colors from AllColours that aren't in roles.
-		for _, catColor := range categorised.AllColours {
-			colors = append(colors, catColor.Colour)
-		}
-
-		return colors, roleHints, nil
+// Parse accepts both streams produced by extract. Colour is excluded from
+// JSON, so rebuild it from hex rather than passing nil into Categorise.
+func Parse(data []byte) ([]color.Color, map[colour.Role]int, error) {
+	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
+		return New().parseTextFormat(string(data))
 	}
-
-	// Try simple text format: hex colors or role=hex.
-	return p.parseTextFormat(string(data))
+	var cp colour.CategorisedPalette
+	if err := json.Unmarshal(data, &cp); err != nil {
+		return nil, nil, err
+	}
+	var colors []color.Color
+	hints := map[colour.Role]int{}
+	for _, name := range slices.Sorted(maps.Keys(cp.Colours)) {
+		role, err := parseColourRole(string(name))
+		if err != nil {
+			return nil, nil, err
+		}
+		rgb, err := parseHex(cp.Colours[name].Hex)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", role, err)
+		}
+		hints[role] = len(colors)
+		colors = append(colors, rgbToColor(rgb))
+	}
+	for _, c := range cp.AllColours {
+		if _, ok := hints[c.Role]; ok {
+			continue
+		}
+		rgb, err := parseHex(c.Hex)
+		if err != nil {
+			return nil, nil, err
+		}
+		colors = append(colors, rgbToColor(rgb))
+	}
+	return colors, hints, nil
 }
 
 // parseTextFormat parses a simple text format palette file.
@@ -205,7 +232,8 @@ func (p *Plugin) parseTextFormat(content string) ([]color.Color, map[colour.Role
 
 		// Check if it's an indexed color (colourN or colorN).
 		lowerRole := strings.ToLower(roleName)
-		if strings.HasPrefix(lowerRole, "colour") || strings.HasPrefix(lowerRole, "color") {
+		index := strings.TrimPrefix(strings.TrimPrefix(lowerRole, "colour"), "color")
+		if index != lowerRole && strings.Trim(index, "0123456789") == "" {
 			// Indexed color - just add the hex without role hint.
 			rgb, err := parseHex(hex)
 			if err != nil {
@@ -275,63 +303,86 @@ func parseColourRole(name string) (colour.Role, error) {
 	name = strings.ReplaceAll(name, "_", "")
 	name = strings.ReplaceAll(name, "-", "")
 
-	roleMap := map[string]colour.Role{
-		// Core semantic roles.
-		"background":      colour.RoleBackground,
-		"backgroundmuted": colour.RoleBackgroundMuted,
-		"foreground":      colour.RoleForeground,
-		"foregroundmuted": colour.RoleForegroundMuted,
-		"accent1":         colour.RoleAccent1,
-		"accent1muted":    colour.RoleAccent1Muted,
-		"accent2":         colour.RoleAccent2,
-		"accent2muted":    colour.RoleAccent2Muted,
-		"accent3":         colour.RoleAccent3,
-		"accent3muted":    colour.RoleAccent3Muted,
-		"accent4":         colour.RoleAccent4,
-		"accent4muted":    colour.RoleAccent4Muted,
-		"danger":          colour.RoleDanger,
-		"warning":         colour.RoleWarning,
-		"success":         colour.RoleSuccess,
-		"info":            colour.RoleInfo,
-		"notification":    colour.RoleNotification,
+	return lookupRole(name)
+}
 
-		// Position hints (edge/corner regions for ambient lighting).
-		"positiontopleft":     colour.RolePositionTopLeft,
-		"positiontop":         colour.RolePositionTop,
-		"positiontopright":    colour.RolePositionTopRight,
-		"positionright":       colour.RolePositionRight,
-		"positionbottomright": colour.RolePositionBottomRight,
-		"positionbottom":      colour.RolePositionBottom,
-		"positionbottomleft":  colour.RolePositionBottomLeft,
-		"positionleft":        colour.RolePositionLeft,
+var roleMap = map[string]colour.Role{
+	"background":                pkgcolour.RoleBackground,
+	"backgroundmuted":           pkgcolour.RoleBackgroundMuted,
+	"foreground":                pkgcolour.RoleForeground,
+	"foregroundmuted":           pkgcolour.RoleForegroundMuted,
+	"accent1":                   pkgcolour.RoleAccent1,
+	"accent1muted":              pkgcolour.RoleAccent1Muted,
+	"accent2":                   pkgcolour.RoleAccent2,
+	"accent2muted":              pkgcolour.RoleAccent2Muted,
+	"accent3":                   pkgcolour.RoleAccent3,
+	"accent3muted":              pkgcolour.RoleAccent3Muted,
+	"accent4":                   pkgcolour.RoleAccent4,
+	"accent4muted":              pkgcolour.RoleAccent4Muted,
+	"danger":                    pkgcolour.RoleDanger,
+	"warning":                   pkgcolour.RoleWarning,
+	"success":                   pkgcolour.RoleSuccess,
+	"info":                      pkgcolour.RoleInfo,
+	"notification":              pkgcolour.RoleNotification,
+	"surface":                   pkgcolour.RoleSurface,
+	"onsurface":                 pkgcolour.RoleOnSurface,
+	"outline":                   pkgcolour.RoleOutline,
+	"border":                    pkgcolour.RoleBorder,
+	"surfacevariant":            pkgcolour.RoleSurfaceVariant,
+	"onsurfacevariant":          pkgcolour.RoleOnSurfaceVariant,
+	"bordermuted":               pkgcolour.RoleBorderMuted,
+	"outlinevariant":            pkgcolour.RoleOutlineVariant,
+	"onaccent1":                 pkgcolour.RoleOnAccent1,
+	"onaccent2":                 pkgcolour.RoleOnAccent2,
+	"onaccent3":                 pkgcolour.RoleOnAccent3,
+	"onaccent4":                 pkgcolour.RoleOnAccent4,
+	"ondanger":                  pkgcolour.RoleOnDanger,
+	"onwarning":                 pkgcolour.RoleOnWarning,
+	"onsuccess":                 pkgcolour.RoleOnSuccess,
+	"oninfo":                    pkgcolour.RoleOnInfo,
+	"inversesurface":            pkgcolour.RoleInverseSurface,
+	"inverseonsurface":          pkgcolour.RoleInverseOnSurface,
+	"inverseprimary":            pkgcolour.RoleInversePrimary,
+	"scrim":                     pkgcolour.RoleScrim,
+	"shadow":                    pkgcolour.RoleShadow,
+	"surfacecontainerlowest":    pkgcolour.RoleSurfaceContainerLowest,
+	"surfacecontainerlow":       pkgcolour.RoleSurfaceContainerLow,
+	"surfacecontainer":          pkgcolour.RoleSurfaceContainer,
+	"surfacecontainerhigh":      pkgcolour.RoleSurfaceContainerHigh,
+	"surfacecontainerhighest":   pkgcolour.RoleSurfaceContainerHighest,
+	"positiontopleft":           pkgcolour.RolePositionTopLeft,
+	"positiontop":               pkgcolour.RolePositionTop,
+	"positiontopright":          pkgcolour.RolePositionTopRight,
+	"positionright":             pkgcolour.RolePositionRight,
+	"positionbottomright":       pkgcolour.RolePositionBottomRight,
+	"positionbottom":            pkgcolour.RolePositionBottom,
+	"positionbottomleft":        pkgcolour.RolePositionBottomLeft,
+	"positionleft":              pkgcolour.RolePositionLeft,
+	"positiontopleftinner":      pkgcolour.RolePositionTopLeftInner,
+	"positiontopcenter":         pkgcolour.RolePositionTopCenter,
+	"positiontoprightinner":     pkgcolour.RolePositionTopRightInner,
+	"positionrighttop":          pkgcolour.RolePositionRightTop,
+	"positionrightbottom":       pkgcolour.RolePositionRightBottom,
+	"positionbottomrightinner":  pkgcolour.RolePositionBottomRightInner,
+	"positionbottomcenter":      pkgcolour.RolePositionBottomCenter,
+	"positionbottomleftinner":   pkgcolour.RolePositionBottomLeftInner,
+	"positionleftbottom":        pkgcolour.RolePositionLeftBottom,
+	"positionlefttop":           pkgcolour.RolePositionLeftTop,
+	"positiontopleftouter":      pkgcolour.RolePositionTopLeftOuter,
+	"positiontopleftcenter":     pkgcolour.RolePositionTopLeftCenter,
+	"positiontoprightcenter":    pkgcolour.RolePositionTopRightCenter,
+	"positiontoprightouter":     pkgcolour.RolePositionTopRightOuter,
+	"positionrighttopouter":     pkgcolour.RolePositionRightTopOuter,
+	"positionrightbottomouter":  pkgcolour.RolePositionRightBottomOuter,
+	"positionbottomrightouter":  pkgcolour.RolePositionBottomRightOuter,
+	"positionbottomrightcenter": pkgcolour.RolePositionBottomRightCenter,
+	"positionbottomleftcenter":  pkgcolour.RolePositionBottomLeftCenter,
+	"positionbottomleftouter":   pkgcolour.RolePositionBottomLeftOuter,
+	"positionleftbottomouter":   pkgcolour.RolePositionLeftBottomOuter,
+	"positionlefttopouter":      pkgcolour.RolePositionLeftTopOuter,
+}
 
-		// Position hints (12-region grid).
-		"positiontopleftinner":     colour.RolePositionTopLeftInner,
-		"positiontopcenter":        colour.RolePositionTopCenter,
-		"positiontoprightinner":    colour.RolePositionTopRightInner,
-		"positionrighttop":         colour.RolePositionRightTop,
-		"positionrightbottom":      colour.RolePositionRightBottom,
-		"positionbottomrightinner": colour.RolePositionBottomRightInner,
-		"positionbottomcenter":     colour.RolePositionBottomCenter,
-		"positionbottomleftinner":  colour.RolePositionBottomLeftInner,
-		"positionleftbottom":       colour.RolePositionLeftBottom,
-		"positionlefttop":          colour.RolePositionLeftTop,
-
-		// Position hints (16-region grid).
-		"positiontopleftouter":      colour.RolePositionTopLeftOuter,
-		"positiontopleftcenter":     colour.RolePositionTopLeftCenter,
-		"positiontoprightcenter":    colour.RolePositionTopRightCenter,
-		"positiontoprightouter":     colour.RolePositionTopRightOuter,
-		"positionrighttopoputer":    colour.RolePositionRightTopOuter,
-		"positionrightbottomouter":  colour.RolePositionRightBottomOuter,
-		"positionbottomrightouter":  colour.RolePositionBottomRightOuter,
-		"positionbottomrightcenter": colour.RolePositionBottomRightCenter,
-		"positionbottomleftcenter":  colour.RolePositionBottomLeftCenter,
-		"positionbottomleftouter":   colour.RolePositionBottomLeftOuter,
-		"positionleftbottomouter":   colour.RolePositionLeftBottomOuter,
-		"positionlefttopoputer":     colour.RolePositionLeftTopOuter,
-	}
-
+func lookupRole(name string) (colour.Role, error) {
 	role, ok := roleMap[name]
 	if !ok {
 		return "", fmt.Errorf("unknown colour role '%s'", name)

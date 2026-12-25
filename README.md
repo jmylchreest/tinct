@@ -4,7 +4,7 @@
 
 Generate colour palettes from images, AI, remote themes, or manual specifications. Apply them consistently to terminals, desktop environments, window managers, and external devices.
 
-[![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat&logo=go)](https://golang.org/)
+[![Go Version](https://img.shields.io/badge/Go-1.26.12%2B-00ADD8?style=flat&logo=go)](https://golang.org/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-jmylchreest.github.io%2Ftinct-blue)](https://jmylchreest.github.io/tinct/)
 
@@ -68,6 +68,17 @@ tinct generate -i remote-json \
   --remote-json.query "colors.mocha" \
   -o all
 ```
+
+### Recolour a wallpaper
+
+```bash
+tinct extract -i image -p sunset.jpg | tinct recolour mountains.png --both
+```
+
+Print the primary and alternate wallpaper paths, or add `--recolour` to
+`tinct generate` to pass matching wallpapers to your theme plugins.
+The US spelling works too: `tinct recolor` and `--recolor`.
+See [recolour](docs/docs/commands/recolour.md) and [palette output and hand-written input](docs/docs/commands/extract.md#output-formats) for shell pipelines and the text and JSON formats.
 
 ## Features
 

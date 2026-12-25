@@ -271,7 +271,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 	// Also update the raw path to reflect the actual selected file.
 	if resolvedPath != p.path {
 		if opts.Verbose {
-			fmt.Printf("→ Selected random image from directory: %s\n", resolvedPath)
+			fmt.Fprintf(os.Stderr, "→ Selected random image from directory: %s\n", resolvedPath)
 		}
 		// Update raw path to the selected file (still relative if original was relative)
 		p.rawWallpaperPath = resolvedPath
@@ -291,8 +291,8 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 		cachedPath, err := imagecache.DownloadAndCache(ctx, resolvedPath, cacheOpts)
 		if err != nil {
 			if opts.Verbose {
-				fmt.Printf("   Warning: Failed to cache remote image for wallpaper: %v\n", err)
-				fmt.Printf("   Color extraction will continue, but wallpaper path will not be available\n")
+				fmt.Fprintf(os.Stderr, "   Warning: Failed to cache remote image for wallpaper: %v\n", err)
+				fmt.Fprintf(os.Stderr, "   Color extraction will continue, but wallpaper path will not be available\n")
 			}
 			// Continue with color extraction even if caching fails.
 			// The wallpaperPath will remain as the URL.
@@ -300,7 +300,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 			// Successfully cached - use local path for wallpaper.
 			wallpaperPath = cachedPath
 			if opts.Verbose {
-				fmt.Printf("→ Cached remote image to: %s\n", cachedPath)
+				fmt.Fprintf(os.Stderr, "→ Cached remote image to: %s\n", cachedPath)
 			}
 		}
 	}
@@ -350,9 +350,9 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 
 	if opts.Verbose {
 		if extractorOpts.Seed != nil {
-			fmt.Printf("→ Using seed mode: %s (seed: %d)\n", p.seedMode, calculatedSeed)
+			fmt.Fprintf(os.Stderr, "→ Using seed mode: %s (seed: %d)\n", p.seedMode, calculatedSeed)
 		} else {
-			fmt.Printf("→ Using seed mode: %s (non-deterministic)\n", p.seedMode)
+			fmt.Fprintf(os.Stderr, "→ Using seed mode: %s (non-deterministic)\n", p.seedMode)
 		}
 	}
 
@@ -380,7 +380,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 	}
 
 	if opts.Verbose {
-		fmt.Printf("→ Also extracting %d edge/corner regions using %s method\n", p.regions, p.sampleMethod)
+		fmt.Fprintf(os.Stderr, "→ Also extracting %d edge/corner regions using %s method\n", p.regions, p.sampleMethod)
 	}
 
 	// Extract colors from regions.

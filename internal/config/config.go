@@ -52,6 +52,10 @@ const (
 
 // Config represents the full tinct.toml configuration.
 type Config struct {
+	Recolour map[string]any `toml:"recolour,omitempty"`
+	// Recolor is the US spelling of Recolour. Either table configures
+	// wallpaper recolouring; setting both is an error.
+	Recolor   map[string]any  `toml:"recolor,omitempty"`
 	Telemetry TelemetryConfig `toml:"telemetry"`
 	Cache     CacheConfig     `toml:"cache"`
 

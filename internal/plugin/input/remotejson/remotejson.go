@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -85,7 +86,7 @@ func (p *Plugin) GetFlagHelp() []input.FlagHelp {
 // Generate fetches and parses a remote JSON colour palette.
 func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*colour.Palette, error) {
 	if opts.Verbose {
-		fmt.Printf("→ Fetching JSON palette from: %s\n", p.url)
+		fmt.Fprintf(os.Stderr, "→ Fetching JSON palette from: %s\n", p.url)
 	}
 
 	// Fetch content.
@@ -95,7 +96,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 	}
 
 	if opts.Verbose {
-		fmt.Printf("   Size: %d bytes\n", len(content))
+		fmt.Fprintf(os.Stderr, "   Size: %d bytes\n", len(content))
 	}
 
 	// Parse JSON.
@@ -105,7 +106,7 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 	}
 
 	if opts.Verbose {
-		fmt.Printf("   Extracted %d colors\n", len(colors))
+		fmt.Fprintf(os.Stderr, "   Extracted %d colors\n", len(colors))
 	}
 
 	// Convert to palette.
@@ -134,7 +135,7 @@ func (p *Plugin) parseJSON(content []byte, verbose bool) (map[string]string, err
 	// If query is provided, navigate to that path.
 	if p.query != "" {
 		if verbose {
-			fmt.Printf("   Applying query: %s\n", p.query)
+			fmt.Fprintf(os.Stderr, "   Applying query: %s\n", p.query)
 		}
 		var err error
 		data, err = p.applyQuery(data, p.query)

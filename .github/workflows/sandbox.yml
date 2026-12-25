@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.x'
+          check-latest: true
       - name: Install screenshot test dependencies
         run: |
           python3 -m venv /tmp/sandbox-test-env

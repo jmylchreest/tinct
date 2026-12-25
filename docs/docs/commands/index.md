@@ -12,6 +12,7 @@ Tinct provides several commands for generating themes, extracting palettes, and 
 |---------|-------------|
 | [`generate`](./generate.md) | Generate theme configurations from a colour source |
 | [`extract`](./extract.md) | Extract colours without generating configurations |
+| [`recolour`](./recolour.md) | Render a wallpaper from a palette, optionally in both appearances |
 | [`plugins`](./plugins.md) | Manage input and output plugins |
 | [`files`](./files.md) | Track and manage generated files |
 
