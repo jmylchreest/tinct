@@ -547,6 +547,8 @@ archives:
     files:
       - README.md
       - LICENSE
+      - NOTICE
+      - licenses/*
       - docs/**/*
       - completions/*
 

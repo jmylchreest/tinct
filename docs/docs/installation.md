@@ -20,7 +20,8 @@ paru -S tinct-bin
 
 ## From Go
 
-If you have Go 1.26+ installed:
+Building needs Go 1.26.12 or newer. An older 1.26 patch release fetches that
+toolchain automatically unless `GOTOOLCHAIN=local` is set.
 
 ```bash
 go install github.com/jmylchreest/tinct/cmd/tinct@latest

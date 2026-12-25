@@ -22,6 +22,8 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 ### Changed
 
 - The OpenCode V2 theme reproduces the client's default V1 migration, so moving a theme from V1 to V2 keeps its colours. A Flatpak install also gets a copy under its sandbox config directory.
+- Building from source requires Go 1.26.12 or newer, because the Colophon dependency declares that patch release.
+- The file input plugin validates role names in a JSON palette. An unknown role is now an error instead of loading an empty colour.
 
 ## [0.6.2]
 *2026-12-09*
