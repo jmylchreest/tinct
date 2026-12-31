@@ -58,7 +58,7 @@ func TestDescription(t *testing.T) {
 	if desc == "" {
 		t.Error("Description should not be empty")
 	}
-	if desc != "Generate images with Google Imagen and extract colours" {
+	if desc != "Generate images with Google Gemini or Imagen and extract colours" {
 		t.Errorf("Unexpected description: %s", desc)
 	}
 }
@@ -370,6 +370,9 @@ func TestIsGeminiModel(t *testing.T) {
 		{"gemini-3-pro-image-preview", true},
 		{"gemini-3.1-flash-image", true},
 		{"gemini-nano-banana-2.1", true},
+		{"gemini-nano-banana-3", true},
+		{"nano-banana-pro-preview", true},
+		{"gemini-3.1-flash-lite-image", true},
 		{"imagen-4.0-generate-001", false},
 		{"imagen-4.0-ultra-generate-001", false},
 		{"imagen-4.0-fast-generate-001", false},
@@ -551,7 +554,7 @@ func TestWarnIfDeprecatedModelOutput(t *testing.T) {
 			name:        "ultra names the nearest quality tier as well",
 			model:       "imagen-4.0-ultra-generate-001",
 			wantWarning: true,
-			wantSubstr:  []string{"gemini-3.1-flash-image", "gemini-3-pro-image-preview"},
+			wantSubstr:  []string{"gemini-3.1-flash-image", "gemini-3-pro-image"},
 		},
 		{
 			name:        "default model is silent",
@@ -641,6 +644,12 @@ func TestListModelsOutput(t *testing.T) {
 
 	// Every model the plugin accepts must be listed, or users cannot discover it.
 	for _, id := range []string{
+		"gemini-nano-banana-3",
+		"gemini-nano-banana-2.1",
+		"gemini-3.1-flash-lite-image",
+		"gemini-3-pro-image",
+		"nano-banana-pro-preview",
+		"gemini-3.1-flash-image-preview",
 		"gemini-3-pro-image-preview",
 		"gemini-3.1-flash-image",
 		"gemini-2.5-flash-image",
@@ -649,7 +658,7 @@ func TestListModelsOutput(t *testing.T) {
 		"imagen-4.0-fast-generate-001",
 		"imagen-3.0-generate-002",
 	} {
-		if !strings.Contains(out, id) {
+		if !strings.Contains(out, "ID: "+id+"\n") {
 			t.Errorf("model %q missing from ListModels output", id)
 		}
 	}

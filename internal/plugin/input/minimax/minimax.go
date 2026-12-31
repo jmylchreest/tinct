@@ -515,47 +515,18 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// ListModels prints the maintained MiniMax image-generation model catalogue to stdout.
-// MiniMax has no models-list API for images and does not expose pricing, so the list
-// (with approximate prices) is maintained here.
+// ListModels prints the maintained MiniMax image catalogue without requiring a key.
 func ListModels() {
-	models := []struct {
-		ID          string
-		Name        string
-		Description string
-		Cost        string
-	}{
-		{
-			ID:          "MiniMax-H3-Image",
-			Name:        "MiniMax H3 Image",
-			Description: "OpenAI-compatible image generation (default); use ai.params for size/area and other controls",
-			Cost:        "See MiniMax pricing",
-		},
-		{
-			ID:          "image-01",
-			Name:        "MiniMax Image 01 (Hailuo)",
-			Description: "Legacy text-to-image generation with strong prompt adherence",
-			Cost:        "~$0.0035 per image",
-		},
+	fmt.Printf("Available Image Generation Models:\nDefault Model: %s\n", defaultModel)
+	fmt.Println("For current rates, see https://platform.minimax.io/docs/pricing/overview")
+	for _, model := range []struct{ id, name string }{
+		{defaultModel, "MiniMax H3 Image"},
+		{"MiniMax-H3-Image-Highspeed", "MiniMax H3 Image Highspeed"},
+		{"image-01", "MiniMax Image 01 (legacy)"},
+		{"image-01-live", "MiniMax Image 01 Live (legacy)"},
+	} {
+		fmt.Printf("\nID: %s\n  Name: %s\n", model.id, model.name)
 	}
-
-	fmt.Println("Available Image Generation Models:")
-	fmt.Println()
-	fmt.Printf("Default Model: %s\n", defaultModel)
-	fmt.Println()
-	fmt.Println("Note: Pricing shown is for indication only and may not reflect current rates.")
-	fmt.Println("      Visit https://platform.minimax.io/ for up-to-date pricing.")
-	fmt.Println()
-
-	for _, model := range models {
-		fmt.Printf("ID: %s\n", model.ID)
-		fmt.Printf("  Name: %s\n", model.Name)
-		fmt.Printf("  Description: %s\n", model.Description)
-		fmt.Printf("  Cost: %s (approximate)\n", model.Cost)
-		fmt.Println()
-	}
-
-	fmt.Println("You can use any valid MiniMax image model ID with --ai.model.")
 }
 
 // GetFlagHelp returns help information for all plugin flags.

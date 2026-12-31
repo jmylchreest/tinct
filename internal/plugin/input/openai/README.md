@@ -31,7 +31,9 @@ tinct generate -i openai \
   -o hyprland,hyprpaper,kitty
 ```
 
-The default model for the official Images endpoint is `gpt-image-2.6-flare`. Model access, valid parameters and billing are determined by the server. API credentials are separate from a Codex subscription login.
+The default model for the official Images endpoint is `gpt-image-2.6-flare`. Use `--ai.model gpt-image-2.6-sunburst` for [detailed work](https://developers.openai.com/api/docs/guides/image-generation). Model access, valid parameters and billing are determined by the server. API credentials are separate from a Codex subscription login.
+
+If you pinned `gpt-image-2`, switch to Flare or Sunburst before the [scheduled shutdown on 10 February 2027](https://developers.openai.com/api/docs/deprecations). The previous `gpt-image-2.5-flare` and `gpt-image-2.5-sunburst` models can also be selected explicitly.
 
 ## Local servers and compatible providers
 
@@ -94,13 +96,13 @@ Generated images are stored under `~/.cache/tinct/generated/openai/` and exposed
 
 ## Provider compatibility
 
-Checked against provider documentation on 2026-11-17:
+Checked against provider documentation on 2026-12-31:
 
 | Service | Image-generation API | How tinct uses it |
 |---------|----------------------|-------------------|
 | OpenAI / compatible local servers | Images API | `openai`, protocol `images` |
 | OpenRouter image-output models | Chat Completions with an image-output extension | `openrouter`, or `openai` with protocol `chat` |
-| MiniMax H3 Image | OpenAI-style `/v1/images/generations` | `minimax` with H3 selected, or generic `openai` |
+| MiniMax H3 Image and Highspeed | OpenAI-style `/v1/images/generations` | `minimax` with H3 selected, or generic `openai` |
 | MiniMax `image-01` | Native `/v1/image_generation` | Existing `minimax` adapter, with shared `--ai.params` |
 | Google Gemini / Imagen | Native GenAI SDK | Existing `google-genai` adapter, with raw request-body overrides |
 | Anthropic Claude | No native raster image output | Anthropic text driver in `pkg/ai`; no native wallpaper plugin |

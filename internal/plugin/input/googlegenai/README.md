@@ -7,7 +7,7 @@ plugin:
   name: google-genai
   source: builtin
   source_type: api
-  description: Generate images with Google Imagen and extract colours
+  description: Generate images with Google Gemini or Imagen and extract colours
   service: Google Gemini
   service_url: https://ai.google.dev/
   requires: []
@@ -38,7 +38,7 @@ The first run generates and caches the image; subsequent runs with the same prom
 
 ## Configuration / credentials
 
-A Google API key is required. The free tier of [Google AI Studio](https://aistudio.google.com/apikey) is usually sufficient for personal use — sign in with a Google account, create an API key, and export it:
+Create a Google API key in [Google AI Studio](https://aistudio.google.com/apikey) and export it.
 
 ```bash
 export GOOGLE_API_KEY="…"
@@ -66,10 +66,14 @@ Generated images are cached under `~/.cache/tinct/generated/google-genai/`. Each
 
 | Model | Notes |
 |-------|-------|
-| `gemini-3-pro-image-preview` | Nano Banana Pro — highest quality (~$0.134/image) |
-| `gemini-nano-banana-2.1` | **Default.** Balanced generation with improved visual quality and panoramic output; supports 1K, 2K and 4K |
-| `gemini-3.1-flash-image` | Previous Nano Banana 2 model (~$0.0672/image) |
-| `gemini-2.5-flash-image` | Nano Banana — cheapest Gemini image model (~$0.039/image) |
+| `gemini-nano-banana-3` | **Default.** [Nano Banana 3](https://ai.google.dev/gemini-api/docs/image-generation) |
+| `gemini-nano-banana-2.1` | Previous default. Pin this ID to keep using 2.1 and its cached images. |
+| `gemini-3.1-flash-lite-image` | Nano Banana 2 Lite for faster, lower-cost generation |
+| `gemini-3.1-flash-image` | Nano Banana 2 |
+| `gemini-3-pro-image` | Nano Banana Pro |
+| `gemini-2.5-flash-image` | Original Nano Banana (legacy) |
+| `gemini-3-pro-image-preview`, `nano-banana-pro-preview` | Pro preview aliases |
+| `gemini-3.1-flash-image-preview` | Nano Banana 2 preview |
 | `imagen-4.0-ultra-generate-001` | Imagen 4 Ultra — _deprecated, earliest shutdown 2026-08-17_ |
 | `imagen-4.0-generate-001` | Imagen 4 — _deprecated, earliest shutdown 2026-08-17_ |
 | `imagen-4.0-fast-generate-001` | Imagen 4 Fast — _deprecated, earliest shutdown 2026-08-17_ |
@@ -85,7 +89,7 @@ The Imagen family is deprecated; Google recommends migrating to `gemini-3.1-flas
 |------|---------|-------------|
 | `--ai.params` | _(none)_ | JSON request-body overrides; see Custom API parameters below |
 | `--ai.prompt` | _(required)_ | Text description of the image to generate |
-| `--ai.model` | `auto` | Model ID; `auto` resolves to `gemini-nano-banana-2.1` |
+| `--ai.model` | `auto` | Model ID; `auto` resolves to `gemini-nano-banana-3` |
 | `--ai.list-models` | `false` | List available models and exit |
 | `--ai.no-extended-prompt` | `false` | Disable tinct's automatic wallpaper-orientation prompt enhancement |
 | `--ai.no-negative-prompt` | `false` | Disable the default negative prompt |
@@ -124,13 +128,7 @@ This plugin **provides a wallpaper**: the cached generated image is exported as 
 
 ## Costs & rate limits
 
-Pricing depends on the model and changes regularly; the canonical source is the [Google AI pricing page](https://ai.google.dev/gemini-api/docs/pricing).
-
-- The Gemini API has a free tier that covers Gemini 2.5 Flash Image generation at modest volumes — sufficient for personal wallpaper experimentation.
-- Imagen 4 Standard and Ultra are billed per image and are not part of the free tier.
-- Rate limits are per-API-key. If you hit a quota error, wait, switch models, or add a billing account.
-
-Generation latency is typically 5–15 seconds; Imagen Ultra is noticeably slower.
+Check [Google pricing](https://ai.google.dev/gemini-api/docs/pricing) and your project quota before generating images. Model access, charges and rate limits vary by project and resolution.
 
 ## Troubleshooting
 

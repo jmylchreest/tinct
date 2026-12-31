@@ -516,48 +516,25 @@ func TestStripMarkdownLinks(t *testing.T) {
 
 // TestFilterImageModels tests the filterImageModels function.
 func TestFilterImageModels(t *testing.T) {
-	models := []Model{
-		{
-			ID: "text-only",
-			Architecture: Architecture{
-				OutputModalities: []string{"text"},
-			},
-		},
-		{
-			ID: "image-model",
-			Architecture: Architecture{
-				OutputModalities: []string{"image", "text"},
-			},
-		},
-		{
-			ID: "another-text",
-			Architecture: Architecture{
-				OutputModalities: []string{"text"},
-			},
-		},
-		{
-			ID: "image-only",
-			Architecture: Architecture{
-				OutputModalities: []string{"image"},
-			},
-		},
+	chat := Architecture{InputModalities: []string{"text"}, OutputModalities: []string{"image", "text"}}
+	filtered := filterImageModels([]Model{
+		{ID: "chat", Architecture: chat, Pricing: Pricing{Prompt: "0", Completion: "0"}},
+		{ID: "unknown", Architecture: chat},
+		{ID: "chat:batch", Architecture: chat, Pricing: Pricing{Prompt: "0"}},
+		{ID: "auto", Architecture: chat, Pricing: Pricing{Prompt: "-1", Completion: "-1"}},
+		{ID: "text-only", Pricing: Pricing{Prompt: "0"}, Architecture: Architecture{InputModalities: []string{"text"}, OutputModalities: []string{"text"}}},
+		{ID: "images-api", Pricing: Pricing{Prompt: "0"}, Architecture: Architecture{InputModalities: []string{"text"}, OutputModalities: []string{"image"}}},
+		{ID: "edit", Pricing: Pricing{Prompt: "0"}, Architecture: Architecture{InputModalities: []string{"image"}, OutputModalities: chat.OutputModalities}},
+	})
+	if len(filtered) != 1 || filtered[0].ID != "chat" {
+		t.Fatalf("unexpected chat models: %v", filtered)
 	}
+}
 
-	filtered := filterImageModels(models)
-	if len(filtered) != 2 {
-		t.Errorf("Expected 2 image models, got %d", len(filtered))
-	}
-
-	// Check that the right models were selected
-	ids := make(map[string]bool)
-	for _, m := range filtered {
-		ids[m.ID] = true
-	}
-	if !ids["image-model"] || !ids["image-only"] {
-		t.Error("Expected image-model and image-only to be in filtered results")
-	}
-	if ids["text-only"] || ids["another-text"] {
-		t.Error("Text-only models should not be in filtered results")
+func TestImageOutputPrice(t *testing.T) {
+	model := Model{Pricing: Pricing{Image: "0", ImageOutput: "0.00003", Prompt: "0", Completion: "0"}}
+	if isModelFree(model) || getModelCost(model) <= 0 || !strings.Contains(formatPricing(model), "0.00003") {
+		t.Errorf("missing output charge: %s", formatPricing(model))
 	}
 }
 
