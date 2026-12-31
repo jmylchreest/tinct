@@ -531,6 +531,15 @@ func TestFilterImageModels(t *testing.T) {
 	}
 }
 
+func TestUnknownRatesExcludedFromSelection(t *testing.T) {
+	for _, rate := range []string{"-1", "unknown", "NaN", "+Inf"} {
+		price := Pricing{Prompt: "0", Completion: "0", ImageOutput: rate}
+		if price.rankable() {
+			t.Errorf("accepted unknown image output rate %q", rate)
+		}
+	}
+}
+
 func TestImageOutputPrice(t *testing.T) {
 	model := Model{Pricing: Pricing{Image: "0", ImageOutput: "0.00003", Prompt: "0", Completion: "0"}}
 	if isModelFree(model) || getModelCost(model) <= 0 || !strings.Contains(formatPricing(model), "0.00003") {

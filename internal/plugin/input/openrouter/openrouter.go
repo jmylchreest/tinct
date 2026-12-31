@@ -9,6 +9,7 @@ import (
 	_ "image/jpeg" // Required for JPEG image decoding
 	_ "image/png"  // Required for PNG image decoding
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -580,16 +581,35 @@ func filterImageModels(models []Model) []Model {
 	var imageModels []Model
 	for i := range models {
 		m := &models[i]
-		if strings.HasSuffix(m.ID, ":batch") || m.Pricing == (Pricing{}) || parsePrice(m.Pricing.Prompt) < 0 || parsePrice(m.Pricing.Completion) < 0 {
+		if strings.HasSuffix(m.ID, ":batch") || !m.Pricing.rankable() {
 			continue
 		}
 		if slices.Contains(m.Architecture.InputModalities, "text") &&
 			slices.Contains(m.Architecture.OutputModalities, "image") &&
 			slices.Contains(m.Architecture.OutputModalities, "text") {
+
 			imageModels = append(imageModels, models[i])
 		}
 	}
 	return imageModels
+}
+
+// Missing optional rates are common, but an unknown price must never win
+// automatic selection over a model with a published price.
+func (p Pricing) rankable() bool {
+	if p == (Pricing{}) {
+		return false
+	}
+	for _, raw := range []string{p.Prompt, p.Completion, p.Request, p.Image, p.ImageOutput} {
+		if raw == "" {
+			continue
+		}
+		rate, err := strconv.ParseFloat(raw, 64)
+		if err != nil || rate < 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+			return false
+		}
+	}
+	return true
 }
 
 // parsePrice converts a price string to a float64.
