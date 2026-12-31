@@ -20,6 +20,7 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ### Fixed
 
+- The OpenCode plugin refreshes listening Linux terminals when the theme changes and preserves muted or overlapping colours that could differ from the Desktop palette.
 - OpenRouter now considers image output charges and skips batch, variable-price and incompatible models when choosing a wallpaper model.
 
 ## [0.6.3]

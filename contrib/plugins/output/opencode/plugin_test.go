@@ -168,10 +168,10 @@ func TestPlugin_GetFlagHelp(t *testing.T) {
 	if flags == nil {
 		t.Fatal("expected non-nil slice")
 	}
-	if len(flags) != 3 {
-		t.Fatalf("expected 3 flags, got %d", len(flags))
+	if len(flags) != 4 {
+		t.Fatalf("expected 4 flags, got %d", len(flags))
 	}
-	wantFlags := []string{"output-dir", "format", "desktop"}
+	wantFlags := []string{"output-dir", "format", "desktop", "reload"}
 	for i, want := range wantFlags {
 		if flags[i].Name != want {
 			t.Errorf("expected flag %d to be %q, got %q", i, want, flags[i].Name)
@@ -769,4 +769,19 @@ func fileKeys(m map[string][]byte) []string {
 		keys = append(keys, k)
 	}
 	return keys
+}
+
+func TestReloadSetting(t *testing.T) {
+	p := &Plugin{}
+	for _, raw := range []any{false, "false", true, "true"} {
+		if err := p.Configure(tinctplugin.ConfigureRequest{Args: map[string]any{"reload": raw}}); err != nil {
+			t.Fatal(err)
+		}
+		if p.disableReload != (raw == false || raw == "false") {
+			t.Errorf("incorrect reload setting for %v", raw)
+		}
+	}
+	if err := p.Configure(tinctplugin.ConfigureRequest{Args: map[string]any{"reload": "bad"}}); err == nil {
+		t.Fatal("accepted invalid reload flag")
+	}
 }

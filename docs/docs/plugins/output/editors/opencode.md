@@ -20,8 +20,8 @@ plugin:
     - tinct.json
     - tinct-desktop.json
   reload:
-    method: none
-    user_action_required: true
+    method: signal
+    user_action_required: false
 ---
 
 # opencode
@@ -122,10 +122,11 @@ The plugin asks the installed clients what they can read and writes only that.
 | `--opencode.format` | `auto` | `auto`, `v1` or `v2` for the terminal theme format |
 | `--opencode.desktop` | `auto` | `auto`, `on` or `off` for the Desktop theme |
 | `--opencode.output-dir` | auto-detected | Output directory |
+| `--opencode.reload` | `true` | Refresh running Linux terminals that handle the reload signal |
 
 With `auto`, the terminal format comes from `opencode --version`: major version 2 or newer writes V2, anything older writes V1. If no client answers, the plugin writes V1, because V2 clients still convert V1 themes while V1 clients cannot read V2 at all. The Desktop file is written when the Desktop app is installed, natively or as the Flatpak.
 
-The V2 and Desktop themes are derived from the V1 template output, so a custom template changes every format at once. The V2 conversion reproduces the migration the terminal client applies to a V1 theme by default (its `new-designs` mapping, which stays on unless `experimental["new-designs"]` is set to `false` in `cli.json`), so a native V2 theme renders the same colours the client derives from the V1 file. The `opencode mini` interface migrates V1 themes with an older mapping and reads the V2 file as written, so its colours differ from the V1 file's.
+The V2 and Desktop themes are derived from the V1 template output, so a custom template changes every format at once. The V2 conversion follows the terminal client’s default `new-designs` migration. When that migration would substitute grey or merge distinct colours into one hue, tinct preserves the original primary and accent colours at step 400 to match the Desktop palette. The two clients derive their own surfaces and text contrast. The `opencode mini` interface migrates V1 themes with an older mapping and reads the V2 file as written, so its colours differ from the V1 file's.
 
 The Desktop app requires both a light and a dark variant. In dual-theme mode each variant comes from its own palette. With a single palette, the opposite variant is derived by swapping the background and ink, which is a stand-in rather than a designed theme.
 
@@ -133,23 +134,13 @@ Each variant carries both `seeds` and `palette`. Current Desktop versions use th
 
 ## Reload behaviour
 
-### Automatic
+On Linux, tinct sends `SIGUSR2` after writing `tinct.json` to refresh interactive OpenCode sessions that have registered a handler. [OpenCode 2.6.7 rereads custom themes after about one second](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/tui/src/context/theme.tsx#L287-L297). The background server shares the same executable, so avoid sending the signal to every process named `opencode`.
 
-None. OpenCode does not currently support theme hot-reload. After regenerating the theme, the file on disk is up to date but a running OpenCode session will keep using the previously loaded copy. See the [upstream feature request](https://github.com/anomalyco/opencode/issues/815).
+Set `--opencode.reload=false` to disable the signal. Dry runs and exports to an explicit output directory skip it. Restart the TUI if your platform lacks Linux process descriptors, access to `/proc` is restricted, or your client does not handle the signal.
 
-### Manual fallback
+In the command palette, **System** beside **Switch theme** is the command category. Open `/themes` to see which theme is selected. **Color mode** controls the light or dark appearance separately. Selecting a theme again previews the already loaded copy.
 
-Re-select the theme in OpenCode to pick up changes:
-
-```
-/theme
-```
-
-then choose **tinct** again. Or restart OpenCode.
-
-**Tip:** If you also theme your terminal with tinct, set OpenCode's theme to `system` (built-in) instead — it adapts to your terminal's ANSI colours in real time, so terminal regenerations propagate automatically.
-
-The Desktop app rescans the themes directory when you open Settings > Appearance or the theme picker, so a regenerated `tinct-desktop.json` is picked up without a restart.
+[Desktop](https://github.com/anomalyco/opencode/blob/v2.6.7/packages/desktop/apps/desktop/src/shell/appearance/custom_themes.rs) rescans its themes when the picker opens. It reads `tinct-desktop.json` independently.
 
 ## Uninstall / revert
 
@@ -178,6 +169,7 @@ The Desktop app rescans the themes directory when you open Settings > Appearance
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--opencode.output-dir` | auto-detected (`~/.config/opencode/themes`) | Override the output directory |
+| `--opencode.reload` | `true` | Refresh listening OpenCode terminals on Linux |
 | `--opencode.format` | `auto` | Terminal theme format: `auto`, `v1` or `v2` |
 | `--opencode.desktop` | `auto` | Write the Desktop theme: `auto`, `on` or `off` |
 
