@@ -13,6 +13,15 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+### Changed
+
+- Google image generation now defaults to Nano Banana 3. Pass `--ai.model gemini-nano-banana-2.1` to keep using the previous model and its cached images.
+- The image model lists now include MiniMax H3 Image Highspeed, Image 01 Live, additional Gemini models and OpenAI Sunburst.
+
+### Fixed
+
+- OpenRouter now considers image output charges and skips batch, variable-price and incompatible models when choosing a wallpaper model.
+
 ## [0.6.3]
 *2026-12-25*
 

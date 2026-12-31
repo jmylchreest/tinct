@@ -20,7 +20,7 @@ Input plugins extract or generate colour palettes from various sources.
 | [markdown](./markdown.md) | Load theme from tinct markdown theme file | file |  |
 | [remote-json](./remote-json.md) | Fetch colours from remote JSON with JSONPath queries | url | network |
 | [remote-css](./remote-css.md) | Fetch colours from remote CSS variables | url | network |
-| [google-genai](./google-genai.md) | Generate images with Google Imagen and extract colours | api | network; creds: GOOGLE_API_KEY |
+| [google-genai](./google-genai.md) | Generate images with Google Gemini or Imagen and extract colours | api | network; creds: GOOGLE_API_KEY |
 | [openrouter](./openrouter.md) | Generate images with OpenRouter.ai models and extract colours | api | network; creds: OPENROUTER_API_KEY |
 | [openai](./openai.md) | Generate wallpapers with OpenAI-compatible image APIs, including local servers | api | network |
 | [minimax](./minimax.md) | Generate images with MiniMax (Hailuo) and extract colours | api | network; creds: MINIMAX_API_KEY |

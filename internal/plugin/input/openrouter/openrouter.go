@@ -9,6 +9,7 @@ import (
 	_ "image/jpeg" // Required for JPEG image decoding
 	_ "image/png"  // Required for PNG image decoding
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -524,10 +525,11 @@ type Architecture struct {
 
 // Pricing contains model pricing information.
 type Pricing struct {
-	Prompt     string `json:"prompt"`
-	Completion string `json:"completion"`
-	Request    string `json:"request"`
-	Image      string `json:"image"`
+	Prompt      string `json:"prompt"`
+	Completion  string `json:"completion"`
+	Request     string `json:"request"`
+	Image       string `json:"image"`
+	ImageOutput string `json:"image_output"`
 }
 
 // TopProvider contains provider-specific information.
@@ -539,7 +541,7 @@ type TopProvider struct {
 
 // fetchModels retrieves the list of models from OpenRouter API.
 func (p *Plugin) fetchModels(ctx context.Context) ([]Model, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", apiBaseURL+"/models", http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, "GET", apiBaseURL+"/models?output_modalities=image", http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -573,15 +575,41 @@ func (p *Plugin) fetchModels(ctx context.Context) ([]Model, error) {
 	return response.Data, nil
 }
 
-// filterImageModels returns only models that support image output.
+// The chat driver sends text and requests both image and text output.
+// Batch models and variable-price routers cannot be ranked as synchronous models.
 func filterImageModels(models []Model) []Model {
 	var imageModels []Model
 	for i := range models {
-		if slices.Contains(models[i].Architecture.OutputModalities, "image") {
+		m := &models[i]
+		if strings.HasSuffix(m.ID, ":batch") || !m.Pricing.rankable() {
+			continue
+		}
+		if slices.Contains(m.Architecture.InputModalities, "text") &&
+			slices.Contains(m.Architecture.OutputModalities, "image") &&
+			slices.Contains(m.Architecture.OutputModalities, "text") {
+
 			imageModels = append(imageModels, models[i])
 		}
 	}
 	return imageModels
+}
+
+// Missing optional rates are common, but an unknown price must never win
+// automatic selection over a model with a published price.
+func (p Pricing) rankable() bool {
+	if p == (Pricing{}) {
+		return false
+	}
+	for _, raw := range []string{p.Prompt, p.Completion, p.Request, p.Image, p.ImageOutput} {
+		if raw == "" {
+			continue
+		}
+		rate, err := strconv.ParseFloat(raw, 64)
+		if err != nil || rate < 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+			return false
+		}
+	}
+	return true
 }
 
 // parsePrice converts a price string to a float64.
@@ -651,8 +679,14 @@ func getTypicalTokenUsage(modelID string) (inputTokens, outputTokens int) {
 
 // getPricingInfo extracts detailed pricing information from a model.
 func getPricingInfo(model Model) PricingInfo {
+	// The image field prices input on current models. Prefer the dedicated
+	// output rate when present, including an explicit zero.
+	imagePrice := model.Pricing.ImageOutput
+	if imagePrice == "" {
+		imagePrice = model.Pricing.Image
+	}
 	info := PricingInfo{
-		ImageCost:      parsePrice(model.Pricing.Image),
+		ImageCost:      parsePrice(imagePrice),
 		RequestCost:    parsePrice(model.Pricing.Request),
 		PromptCost:     parsePrice(model.Pricing.Prompt),
 		CompletionCost: parsePrice(model.Pricing.Completion),
@@ -663,7 +697,7 @@ func getPricingInfo(model Model) PricingInfo {
 	// But only if the cost is significant (some APIs return tiny non-zero values)
 
 	// If there's significant per-image cost, use that
-	if info.ImageCost >= minSignificantCost {
+	if info.ImageCost >= minSignificantCost || (model.Pricing.ImageOutput != "" && info.ImageCost > 0) {
 		info.Type = PricingPerImage
 		return info
 	}
@@ -739,6 +773,9 @@ func formatPricing(model Model) string {
 	case PricingFree:
 		return "free"
 	case PricingPerImage:
+		if model.Pricing.ImageOutput != "" {
+			return fmt.Sprintf("image output $%s, input $%.2f/M tokens, completion $%.2f/M tokens", model.Pricing.ImageOutput, info.PromptCost*1e6, info.CompletionCost*1e6)
+		}
 		if hasTokenCosts {
 			// Hybrid pricing (image + tokens) like Gemini
 			return fmt.Sprintf("$%.4f/image + tokens (~$%.4f total)", info.ImageCost, estimated)
@@ -824,8 +861,7 @@ func (p *Plugin) listAvailableModels(ctx context.Context, verbose bool) error {
 	fmt.Println()
 	fmt.Printf("Default: auto (auto-selects cheapest model)\n")
 	fmt.Println()
-	fmt.Println("Note: Pricing shown is retrieved from the API. Token-based pricing (~$X/image)")
-	fmt.Println("      is estimated and actual costs may vary. Free models are listed first.")
+	fmt.Println("Rates come from the API. The order uses estimated costs and actual charges vary.")
 	fmt.Println()
 
 	if len(imageModels) == 0 {

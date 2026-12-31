@@ -1,4 +1,4 @@
-// Package googlegenai provides an input plugin for generating images using Google's Imagen models.
+// Package googlegenai provides an input plugin for generating images using Google's Gemini and Imagen models.
 package googlegenai
 
 import (
@@ -41,7 +41,7 @@ const extPNG = ".png"
 
 const (
 	// defaultModel is the default model used when none is specified.
-	defaultModel = "gemini-nano-banana-2.1"
+	defaultModel = "gemini-nano-banana-3"
 
 	// defaultBackend is the default backend used when none is specified.
 	defaultBackend = "gemini-api"
@@ -58,7 +58,7 @@ const (
 // earliest possible retirement dates rather than firm ones, except where
 // the date has already passed.
 var deprecatedModels = map[string]string{
-	modelImagen4Ultra:              "deprecated; earliest shutdown 2026-08-17. Google recommends gemini-3.1-flash-image (gemini-3-pro-image-preview is the nearest quality tier)",
+	modelImagen4Ultra:              "deprecated; earliest shutdown 2026-08-17. Google recommends gemini-3.1-flash-image (gemini-3-pro-image is the nearest quality tier)",
 	modelImagen4:                   "deprecated; earliest shutdown 2026-08-17. Migrate to gemini-3.1-flash-image",
 	"imagen-4.0-fast-generate-001": "deprecated; earliest shutdown 2026-08-17. Migrate to gemini-3.1-flash-image",
 	"imagen-3.0-generate-002":      "retired; its shutdown date was 2025-11-10, so calls may already fail. Migrate to gemini-3.1-flash-image",
@@ -121,7 +121,7 @@ func (p *Plugin) Name() string {
 
 // Description returns a human-readable description.
 func (p *Plugin) Description() string {
-	return "Generate images with Google Imagen and extract colours"
+	return "Generate images with Google Gemini or Imagen and extract colours"
 }
 
 // Version returns the plugin version.
@@ -384,10 +384,10 @@ func (p *Plugin) clientSetup(ctx context.Context, verbose bool) (*genai.Client, 
 }
 
 // isGeminiModel checks if a model uses the Gemini API (GenerateContent) vs Imagen API (GenerateImages).
-// Gemini image models (e.g. gemini-2.5-flash-image, gemini-3-pro-image-preview) generate via
+// Gemini image models (e.g. gemini-2.5-flash-image, gemini-3-pro-image) generate via
 // GenerateContent; Imagen models (imagen-*) generate via GenerateImages.
 func isGeminiModel(model string) bool {
-	return strings.HasPrefix(model, "gemini-nano-banana-") ||
+	return model == "nano-banana-pro-preview" || strings.HasPrefix(model, "gemini-nano-banana-") ||
 		(strings.HasPrefix(model, "gemini-") && strings.Contains(model, "image"))
 }
 
@@ -611,112 +611,26 @@ func (p *Plugin) GetFlagHelp() []input.FlagHelp {
 
 // ListModels prints available Imagen and Gemini image generation models to stdout.
 func ListModels() {
-	models := []struct {
-		ID          string
-		Name        string
-		Description string
-		Cost        string
-		Generation  string
-		Notes       string
-	}{
-		{
-			ID:          defaultModel,
-			Name:        "Gemini Nano Banana 2.1",
-			Description: "Balanced wallpaper generation with improved visual quality and panoramic output (default)",
-			Cost:        "See Google pricing for the selected resolution",
-			Generation:  "Nano Banana 2.1",
-		},
-		{
-			ID:          "gemini-3-pro-image-preview",
-			Name:        "Gemini 3 Pro Image (Nano Banana Pro)",
-			Description: "Highest quality; advanced multimodal reasoning, best-in-class text rendering, blends up to 8 reference images with identity preservation",
-			Cost:        "$0.134 per image",
-			Generation:  "Gemini 3",
-		},
-		{
-			ID:          "gemini-3.1-flash-image",
-			Name:        "Gemini 3.1 Flash Image (Nano Banana 2)",
-			Description: "High-efficiency Gemini 3 sibling to Pro; fast, high-volume image generation and editing with strong text rendering",
-			Cost:        "$0.0672 per image",
-			Generation:  "Gemini 3",
-		},
-		{
-			ID:          "gemini-2.5-flash-image",
-			Name:        "Gemini 2.5 Flash Image (Nano Banana)",
-			Description: "Fast multimodal image generation and editing, conversational workflow support",
-			Cost:        "$0.039 per image",
-			Generation:  "Gemini 2.5",
-		},
-		{
-			ID:          modelImagen4Ultra,
-			Name:        "Imagen 4 Ultra",
-			Description: "Highest quality, best prompt alignment",
-			Cost:        "$0.06",
-			Generation:  "4",
-			Notes:       "Deprecated — earliest shutdown 2026-08-17. Google recommends gemini-3.1-flash-image; gemini-3-pro-image-preview is the nearest quality tier",
-		},
-		{
-			ID:          modelImagen4,
-			Name:        "Imagen 4",
-			Description: "Flagship model with balanced quality and speed",
-			Cost:        "$0.04",
-			Generation:  "4",
-			Notes:       "Deprecated — earliest shutdown 2026-08-17; migrate to gemini-3.1-flash-image",
-		},
-		{
-			ID:          "imagen-4.0-fast-generate-001",
-			Name:        "Imagen 4 Fast",
-			Description: "Fastest generation, ideal for high-volume tasks",
-			Cost:        "$0.02",
-			Generation:  "4",
-			Notes:       "Deprecated — earliest shutdown 2026-08-17; migrate to gemini-3.1-flash-image",
-		},
-		{
-			ID:          "imagen-3.0-generate-002",
-			Name:        "Imagen 3",
-			Description: "Previous generation model (stable)",
-			Cost:        "$0.03",
-			Generation:  "3",
-			Notes:       "Retired — shutdown date was 2025-11-10; expect API errors. Migrate to gemini-3.1-flash-image",
-		},
-	}
-
-	fmt.Println("Available Image Generation Models:")
-	fmt.Println()
-	fmt.Printf("Default Model: %s\n", defaultModel)
-	fmt.Println("Default Backend: gemini-api")
-	fmt.Println()
-	fmt.Println("Note: Pricing shown is for indication only and may not reflect current rates.")
-	fmt.Println("      Visit https://ai.google.dev/gemini-api/docs/pricing for up-to-date pricing.")
-	fmt.Println()
-
-	for _, model := range models {
-		fmt.Printf("ID: %s\n", model.ID)
-		fmt.Printf("  Name: %s\n", model.Name)
-		fmt.Printf("  Description: %s\n", model.Description)
-		fmt.Printf("  Cost: %s (approximate)\n", model.Cost)
-		fmt.Printf("  Generation: %s\n", model.Generation)
-		if model.Notes != "" {
-			fmt.Printf("  Notes: %s\n", model.Notes)
+	fmt.Printf("Available Image Generation Models:\nDefault Model: %s\nDefault Backend: %s\n", defaultModel, defaultBackend)
+	fmt.Println("For current prices and eligibility, see https://ai.google.dev/gemini-api/docs/pricing")
+	for _, model := range []struct{ id, name string }{
+		{defaultModel, "Nano Banana 3"},
+		{"gemini-nano-banana-2.1", "Nano Banana 2.1"},
+		{"gemini-3.1-flash-lite-image", "Nano Banana 2 Lite"},
+		{"gemini-3.1-flash-image", "Nano Banana 2"},
+		{"gemini-3-pro-image", "Nano Banana Pro"},
+		{"gemini-2.5-flash-image", "Nano Banana (legacy)"},
+		{"gemini-3-pro-image-preview", "Nano Banana Pro (preview)"},
+		{"nano-banana-pro-preview", "Nano Banana Pro (preview alias)"},
+		{"gemini-3.1-flash-image-preview", "Nano Banana 2 (preview)"},
+		{modelImagen4Ultra, "Imagen 4 Ultra"},
+		{modelImagen4, "Imagen 4"},
+		{"imagen-4.0-fast-generate-001", "Imagen 4 Fast"},
+		{"imagen-3.0-generate-002", "Imagen 3"},
+	} {
+		fmt.Printf("\nID: %s\n  Name: %s\n", model.id, model.name)
+		if advice, ok := deprecatedModels[model.id]; ok {
+			fmt.Printf("  Notes: %s\n", advice)
 		}
-
-		// Show backend availability
-		if isGeminiModel(model.ID) {
-			fmt.Printf("  Backend: gemini-api only\n")
-			fmt.Printf("  Pricing: Free tier (500 RPD)\n")
-		} else {
-			fmt.Printf("  Backend: gemini-api, vertex-ai\n")
-			fmt.Printf("  Pricing: gemini-api - Free tier (15 RPM); vertex-ai - Pay per use\n")
-		}
-
-		fmt.Println()
 	}
-
-	fmt.Println("Pricing Information:")
-	fmt.Println("  For current pricing and free tier details, visit:")
-	fmt.Println("  https://ai.google.dev/gemini-api/docs/pricing")
-	fmt.Println()
-	fmt.Println("  Free tier available via Gemini API:")
-	fmt.Println("  - 15 requests per minute")
-	fmt.Println("  - Rate limits vary by model")
 }

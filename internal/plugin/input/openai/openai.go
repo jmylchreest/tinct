@@ -139,7 +139,11 @@ func (p *Plugin) Generate(ctx context.Context, opts input.GenerateOptions) (*col
 		return nil, err
 	}
 	if aiflags.ListModels {
-		fmt.Printf("OpenAI Images default: %s\nCustom endpoints: supply --ai.model explicitly; model availability and image capability depend on the server.\n", defaultModel)
+		fmt.Printf("OpenAI Images default: %s\n", defaultModel)
+		fmt.Println("For detailed work: gpt-image-2.6-sunburst")
+		fmt.Println("Previous generation: gpt-image-2.5-flare, gpt-image-2.5-sunburst")
+		fmt.Println("Deprecated: gpt-image-2 (scheduled shutdown 2027-02-10)")
+		fmt.Println("Custom endpoints require an explicit --ai.model. Availability depends on the server.")
 		os.Exit(0)
 	}
 	model, err := p.model()

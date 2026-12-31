@@ -332,14 +332,16 @@ func TestCustomParamsOnWire(t *testing.T) {
 }
 
 func TestH3UsesSharedImagesProtocol(t *testing.T) {
-	for _, params := range []string{`{}`, `{"size":"3840x2160","output_format":"png"}`} {
-		t.Run(params, func(t *testing.T) {
-			checkH3UsesSharedImagesProtocol(t, params)
-		})
+	for _, model := range []string{"MiniMax-H3-Image", "MiniMax-H3-Image-Highspeed"} {
+		for _, params := range []string{`{}`, `{"size":"3840x2160","output_format":"png"}`} {
+			t.Run(model+"/"+params, func(t *testing.T) {
+				checkH3UsesSharedImagesProtocol(t, model, params)
+			})
+		}
 	}
 }
 
-func checkH3UsesSharedImagesProtocol(t *testing.T, params string) {
+func checkH3UsesSharedImagesProtocol(t *testing.T, model, params string) {
 	t.Helper()
 	resetFlags()
 	defer resetFlags()
@@ -358,7 +360,7 @@ func checkH3UsesSharedImagesProtocol(t *testing.T, params string) {
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
 		}
-		if request["model"] != "MiniMax-H3-Image" || request["response_format"] != "b64_json" {
+		if request["model"] != model || request["response_format"] != "b64_json" {
 			t.Errorf("bad request: %v", request)
 		}
 		if _, explicit := request["size"]; explicit {
@@ -376,7 +378,7 @@ func checkH3UsesSharedImagesProtocol(t *testing.T, params string) {
 	defer server.Close()
 	p := New()
 	p.apiURL = server.URL + "/v1/image_generation"
-	path, err := p.generateImage(context.Background(), defaultModel, filepath.Join(t.TempDir(), "h3"), false)
+	path, err := p.generateImage(context.Background(), model, filepath.Join(t.TempDir(), "h3"), false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -64,7 +64,7 @@ Generated images are cached under `~/.cache/tinct/generated/openrouter/`. Automa
 When `--ai.model` is `auto` (the default):
 
 1. Fetch the current model list from the OpenRouter API.
-2. Filter to models that include image output.
+2. Keep synchronous Chat Completions models that accept text and return both text and images. Skip batch variants and routers with variable pricing.
 3. If `--openrouter.prefer-free` is `true` (default), pick a free model when one is available.
 4. Otherwise, pick the cheapest (per-image / per-request / per-token, normalised against typical generation cost).
 
@@ -74,11 +74,13 @@ Use `--ai.list-models` to see what's currently available with live pricing:
 tinct extract -i openrouter --ai.list-models
 ```
 
+For models served exclusively by the [OpenRouter Images API](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), use the `openai` input with `--openai.base-url https://openrouter.ai/api/v1 --openai.api-key-env OPENROUTER_API_KEY` and an explicit model ID.
+
 Pin an image-output model for predictable selection. Auto-selection optimises cost; it does not rank image quality. The following saves a palette and caches the generated image without applying wallpaper or theme changes:
 
 ```bash
 tinct extract -i openrouter \
-  --ai.model google/gemini-nano-banana-2.1 \
+  --ai.model google/gemini-nano-banana-3 \
   --ai.prompt "misty mountains at dawn, panoramic landscape" \
   --aspect-ratio 21:9 \
   --ai.params '{"image_config":{"aspect_ratio":"21:9"}}' \
@@ -199,7 +201,7 @@ tinct extract -i openai \
   --openai.base-url https://openrouter.ai/api/v1 \
   --openai.protocol chat \
   --openai.api-key-env OPENROUTER_API_KEY \
-  --ai.model google/gemini-nano-banana-2.1 \
+  --ai.model google/gemini-nano-banana-3 \
   --ai.prompt "misty mountains at dawn, panoramic landscape" \
   --aspect-ratio 21:9 \
   --ai.params '{"image_config":{"aspect_ratio":"21:9"}}' \

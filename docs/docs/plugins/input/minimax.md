@@ -71,7 +71,7 @@ The default H3 model calls `https://api.minimax.io/v1/images/generations`. The c
 
 ### Model selection
 
-MiniMax image models use a maintained catalogue, so `--ai.list-models` prints a maintained catalogue (works offline; no API key needed) rather than a live query. `--ai.model` defaults to `MiniMax-H3-Image`; you can pass any valid MiniMax image model ID.
+Run `tinct generate -i minimax --ai.list-models` to see the offline catalogue. The default is `MiniMax-H3-Image`. The [legacy API](https://platform.minimax.io/docs/api-reference/image-generation-t2i) accepts both `image-01` and `image-01-live`.
 
 ## Flags
 
@@ -120,7 +120,7 @@ This plugin **provides a wallpaper**: the cached generated image is exported as 
 
 ## Costs & rate limits
 
-MiniMax bills per generated image and is one of the cheaper providers. Pricing changes over time — the live source of truth is the [MiniMax platform pricing](https://platform.minimax.io/). The figures shown by `--ai.list-models` are indicative only.
+Check [MiniMax pricing](https://platform.minimax.io/docs/pricing/overview) for your model and output resolution. [M Plan access](https://platform.minimax.io/docs/m-plan/faq) to Highspeed depends on the subscription tier.
 
 ## Troubleshooting
 
@@ -162,7 +162,9 @@ Automatic cache keys include the parameters, model, prompt controls, aspect rati
 
 ## H3 Image through the shared OpenAI-compatible transport
 
-`MiniMax-H3-Image` is the default and uses `/v1/images/generations`. Select `--ai.model image-01` for the legacy model. An explicit H3 example:
+`MiniMax-H3-Image` is the default and uses `/v1/images/generations`. For faster generation, pass `--ai.model MiniMax-H3-Image-Highspeed`. [Both H3 models](https://platform.minimax.io/docs/api-reference/api-overview) accept the same parameters and limits. Select `--ai.model image-01` for the legacy model.
+
+The following command selects standard H3 explicitly.
 
 ```bash
 tinct generate -i minimax \
