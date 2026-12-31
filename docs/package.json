@@ -5,7 +5,7 @@
   "scripts": {
     "docusaurus": "docusaurus",
     "start": "npm run sync-plugin-readmes && docusaurus start",
-    "build": "npm run sync-plugin-readmes && docusaurus build",
+    "build": "npm run sync-plugin-readmes && node --max-old-space-size=4096 ./node_modules/@docusaurus/core/bin/docusaurus.mjs build",
     "swizzle": "docusaurus swizzle",
     "deploy": "npm run sync-plugin-readmes && docusaurus deploy",
     "clear": "docusaurus clear",
