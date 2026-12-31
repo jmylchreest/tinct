@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"text/template"
@@ -42,8 +43,10 @@ type Plugin struct {
 	// the terminal format and "", "auto", "on" or "off" for the Desktop file.
 	// They are resolved on every run so a client upgraded since the last run is
 	// picked up without any extra configuration.
-	format  string
-	desktop string
+	format        string
+	desktop       string
+	disableReload bool
+	dryRun        bool
 }
 
 func (p *Plugin) outputDirs(fallback bool) ([]string, error) {
@@ -63,6 +66,7 @@ func (p *Plugin) outputDirs(fallback bool) ([]string, error) {
 }
 
 func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
+	p.dryRun = req.DryRun
 	if dir, ok := req.Args["output-dir"].(string); ok {
 		p.outputDir = dir
 	}
@@ -87,6 +91,14 @@ func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
 		default:
 			return fmt.Errorf("--opencode.format: expected auto, v1 or v2, got %q", value)
 		}
+	}
+
+	if raw, ok := req.Args["reload"]; ok {
+		enabled, err := strconv.ParseBool(fmt.Sprint(raw))
+		if err != nil {
+			return fmt.Errorf("--opencode.reload: %w", err)
+		}
+		p.disableReload = !enabled
 	}
 
 	if raw, ok := req.Args["desktop"]; ok {
@@ -411,9 +423,16 @@ func (p *Plugin) PreExecute(_ context.Context) (skip bool, reason string, err er
 	return false, "", nil
 }
 
-// PostExecute runs after theme files are written.
-// OpenCode does not currently support hot-reloading themes, so this is a no-op.
-func (p *Plugin) PostExecute(_ context.Context, _ []string) error {
+// PostExecute refreshes the TUI once, after the host has written the terminal theme.
+func (p *Plugin) PostExecute(ctx context.Context, written []string) error {
+	if p.dryRun || p.disableReload || p.outputDir != "" {
+		return nil
+	}
+	for _, path := range written {
+		if filepath.Base(path) == themeFileName {
+			return reloadTerminals(ctx)
+		}
+	}
 	return nil
 }
 
@@ -451,8 +470,8 @@ func (p *Plugin) GetMetadata() tinctplugin.PluginInfo {
 			GeneratedFiles:          []string{themeFileName, desktopThemeFile},
 			Pattern:                 "single-file",
 			Reload: &tinctplugin.ReloadMetadata{
-				Method:             "none",
-				UserActionRequired: true,
+				Method:             reloadMethod,
+				UserActionRequired: reloadMethod == "none",
 			},
 		},
 	}
@@ -483,6 +502,7 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Description: "Write an OpenCode Desktop theme file: auto, on or off (default: auto-detects the Desktop app)",
 			Required:    false,
 		},
+		{Name: "reload", Type: "bool", Default: "true", Description: "Refresh listening OpenCode terminals on Linux after writing the theme"},
 	}
 }
 

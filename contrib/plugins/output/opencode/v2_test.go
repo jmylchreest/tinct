@@ -408,3 +408,32 @@ func TestConvertV2ReportsMissingTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestSemanticHuesMatchDesktop(t *testing.T) {
+	for _, mode := range []string{"dark", "light"} {
+		for _, pair := range [][2]string{{"#fac575", "#a6aab6"}, {"#222222", "#ababab"}, {"#ff0000", "#ee0000"}} {
+			a := resolvedFixture(t, "v1-"+mode+".json", mode)
+			for i, key := range []string{"primary", "accent"} {
+				c, err := fromHex(pair[i])
+				if err != nil {
+					t.Fatal(err)
+				}
+				a.tokens[key] = c
+			}
+			desktop, err := desktopVariantFrom(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			view, err := migrateMode(a, mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			hues := resolveHueSteps(view.Hue)
+			for name, want := range map[string]string{"interactive": desktop.Palette.Interactive, "accent": desktop.Palette.Accent} {
+				if got := hues[name]["400"]; got != want {
+					t.Errorf("%s %s got %s, Desktop uses %s", mode, name, got, want)
+				}
+			}
+		}
+	}
+}

@@ -15,8 +15,8 @@ import (
 // the client's theme package (packages/theme/src/tui/v1-migrate-new-designs.ts
 // at v2.6.7), which is the migration the terminal client applies to a V1 theme
 // unless the "new-designs" experiment is switched off. Writing the same
-// document natively means moving a theme from V1 to V2 does not change its
-// colours.
+// document natively also lets us preserve muted and overlapping accents
+// that the migration would otherwise replace.
 
 // v2Schema is the editor hint the client and its theme tool write. OpenCode
 // tolerates its absence, and a missing schema never changes how a theme loads.
@@ -409,8 +409,21 @@ func migrateMode(a *v1Resolved, mode string) (*v2Mode, error) {
 			hue[name] = stepKeys(hueScaleFor(pick.color, mode, neutral))
 		}
 	}
-	hue["accent"] = hueAlias(classification.byToken, "accent")
-	hue["interactive"] = hueAlias(classification.byToken, "primary")
+	// A muted colour has no hue family, and primary wins collisions with
+	// accent. Keep the original step 400 in both cases, as Desktop does.
+	semantic := func(token string) any {
+		name := classification.byToken[token]
+		color, ok := a.tokens[token]
+		if !ok || color.a == 0 {
+			return "$hue.gray"
+		}
+		if pick, exists := classification.byHue[name]; exists && pick.color.equals(color) {
+			return "$hue." + name
+		}
+		return stepKeys(hueScaleFor(color, mode, neutral))
+	}
+	hue["accent"] = semantic("accent")
+	hue["interactive"] = semantic("primary")
 	hue["neutral"] = "$hue.gray"
 
 	errorColour, err := a.token("error")
@@ -970,13 +983,6 @@ func nearestHue(c rgba) (string, float64, bool) {
 		return candidates[i].distance < candidates[j].distance
 	})
 	return candidates[0].name, candidates[0].distance, true
-}
-
-func hueAlias(byToken map[string]string, token string) string {
-	if name, ok := byToken[token]; ok {
-		return "$hue." + name
-	}
-	return "$hue.gray"
 }
 
 var hueAliasPattern = regexp.MustCompile(`^\$hue\.([^.]+)$`)
