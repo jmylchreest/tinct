@@ -13,6 +13,24 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [0.6.4]
+*2026-12-31*
+
+### Changed
+
+- Google image generation now defaults to Nano Banana 3. Pass `--ai.model gemini-nano-banana-2.1` to keep using the previous model and its cached images.
+- The image model lists now include MiniMax H3 Image Highspeed, Image 01 Live, additional Gemini models and OpenAI Sunburst.
+
+### Fixed
+
+- The OpenCode plugin refreshes listening Linux terminals when the theme changes and preserves muted or overlapping colours that could differ from the Desktop palette.
+- OpenRouter now considers image output charges and skips batch, variable-price and incompatible models when choosing a wallpaper model.
+
+### Fixed
+
+- fix(opencode): refresh running terminals and preserve muted theme colours (#71) (d249096)
+- fix: refresh image models and filter incompatible OpenRouter choices (#70) (65ce6f2)
+
 ## [0.6.3]
 *2026-12-25*
 
