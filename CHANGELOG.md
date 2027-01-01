@@ -13,6 +13,8 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+- The external `claude-code` plugin generates a live-reloading user theme with palette-based diff backgrounds for Claude Code.
+
 ## [0.6.4]
 *2026-12-31*
 
