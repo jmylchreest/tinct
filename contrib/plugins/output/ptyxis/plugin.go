@@ -48,12 +48,16 @@ func (p *Plugin) resolveOutputDir() (string, error) { return paths.PtyxisPalette
 // [Light] and [Dark] sections holding the variants. Ptyxis switches
 // between them based on the system colour preference.
 func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+	palette = palette.WithDefaultTheme(colour.ThemeLight)
 	tmpl, err := p.loadTemplate(palette.Verbose)
 	if err != nil {
 		return nil, err
 	}
 
-	primaryThemeData := convertPaletteDataToThemeData(palette)
+	primaryThemeData, err := palette.ThemeData()
+	if err != nil {
+		return nil, err
+	}
 	primaryFace, err := executeFace(tmpl, primaryThemeData)
 	if err != nil {
 		return nil, fmt.Errorf("failed to render primary face: %w", err)
@@ -75,7 +79,10 @@ func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (m
 			ThemeType:  palette.AlternateTheme.ThemeType,
 			Verbose:    palette.Verbose,
 		}
-		alternateThemeData := convertPaletteDataToThemeData(alternatePaletteData)
+		alternateThemeData, err := alternatePaletteData.ThemeData()
+		if err != nil {
+			return nil, err
+		}
 		alternateFace, err := executeFace(tmpl, alternateThemeData)
 		if err != nil {
 			return nil, fmt.Errorf("failed to render alternate face: %w", err)
@@ -244,37 +251,6 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Description: "Output directory (default: auto-detect native or Flatpak palette dir)",
 			Required:    false,
 		},
-	}
-}
-
-// convertPaletteDataToThemeData converts the protocol PaletteData to colour.ThemeData.
-func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.ThemeData {
-	colors := make(map[colour.Role]colour.ColorValue)
-	indexed := make([]colour.ColorValue, 0, len(palette.AllColours))
-
-	for roleName, cc := range palette.Colours {
-		role := colour.Role(roleName)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		colors[role] = colour.NewColorValue(rgba, role, cc.Index)
-	}
-	for _, cc := range palette.AllColours {
-		role := colour.Role(cc.Role)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		indexed = append(indexed, colour.NewColorValue(rgba, role, cc.Index))
-	}
-
-	var themeType colour.ThemeType
-	if palette.ThemeType == "dark" {
-		themeType = colour.ThemeDark
-	} else {
-		themeType = colour.ThemeLight
-	}
-
-	helper := colour.NewPaletteHelper(themeType, colors, indexed)
-	return &colour.ThemeData{
-		PaletteHelper: helper,
-		WallpaperPath: "",
-		ThemeName:     "Tinct",
 	}
 }
 

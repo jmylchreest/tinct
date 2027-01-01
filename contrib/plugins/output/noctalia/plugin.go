@@ -119,13 +119,18 @@ func (p *Plugin) resolveOutputDir() (string, error) {
 
 // Generate writes the Noctalia custom palette file from the theme data.
 func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+	palette = palette.WithDefaultTheme(colour.ThemeLight)
 	tmpl, err := p.loadTemplate(palette.Verbose)
 	if err != nil {
 		return nil, err
 	}
 
 	// Render the primary variant.
-	primaryObj, err := renderVariant(tmpl, convertPaletteDataToThemeData(palette))
+	primaryData, err := palette.ThemeData()
+	if err != nil {
+		return nil, err
+	}
+	primaryObj, err := renderVariant(tmpl, primaryData)
 	if err != nil {
 		return nil, fmt.Errorf("failed to render primary variant: %w", err)
 	}
@@ -149,7 +154,11 @@ func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (m
 			ThemeType:  palette.AlternateTheme.ThemeType,
 			Verbose:    palette.Verbose,
 		}
-		altObj, err := renderVariant(tmpl, convertPaletteDataToThemeData(altPalette))
+		altData, err := altPalette.ThemeData()
+		if err != nil {
+			return nil, err
+		}
+		altObj, err := renderVariant(tmpl, altData)
 		if err != nil {
 			return nil, fmt.Errorf("failed to render alternate variant: %w", err)
 		}
@@ -402,33 +411,4 @@ type stdLogger struct{}
 
 func (l *stdLogger) Printf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
-}
-
-// convertPaletteDataToThemeData converts the protocol PaletteData to colour.ThemeData.
-func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.ThemeData {
-	colors := make(map[colour.Role]colour.ColorValue)
-	indexed := make([]colour.ColorValue, 0, len(palette.AllColours))
-
-	for roleName, cc := range palette.Colours {
-		role := colour.Role(roleName)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		colors[role] = colour.NewColorValue(rgba, role, cc.Index)
-	}
-	for _, cc := range palette.AllColours {
-		role := colour.Role(cc.Role)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		indexed = append(indexed, colour.NewColorValue(rgba, role, cc.Index))
-	}
-
-	themeType := colour.ThemeLight
-	if palette.ThemeType == "dark" {
-		themeType = colour.ThemeDark
-	}
-
-	helper := colour.NewPaletteHelper(themeType, colors, indexed)
-	return &colour.ThemeData{
-		PaletteHelper: helper,
-		WallpaperPath: "",
-		ThemeName:     "Tinct",
-	}
 }
