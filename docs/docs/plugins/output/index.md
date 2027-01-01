@@ -76,6 +76,7 @@ Output plugins generate configuration files for applications and devices.
 | [zellij](./editors/zellij.md) | KDL-format theme file for Zellij, the Rust terminal workspace. |
 | [helix](./editors/helix.md) | TOML theme for Helix, the modal post-modern text editor written in Rust. |
 | [opencode](./editors/opencode.md) | Complete theme file for OpenCode, the AI-assisted coding agent. |
+| [pi](./editors/pi.md) | Generate a user theme for the Pi coding agent and its HTML exports. |
 | [zed](./editors/zed.md) | Complete theme file for the Zed editor — a fast Rust-based collaborative code editor. |
 
 ## Special Purpose
