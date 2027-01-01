@@ -354,6 +354,37 @@ builds:
 
     mod_timestamp: "{{ .CommitTimestamp }}"
 
+  # Plugin: pi (Go)
+  - id: tinct-plugin-pi
+    main: .
+    binary: tinct-plugin-pi
+    dir: ./contrib/plugins/output/pi
+
+    goos:
+      - linux
+      - darwin
+      - freebsd
+
+    goarch:
+      - amd64
+      - arm64
+
+    # Build flags
+    env:
+      - CGO_ENABLED=0
+
+    flags:
+      - -trimpath
+      - -mod=mod
+
+    ldflags:
+      - -s -w
+      - -X main.Version={{.Version}}
+      - -X main.Commit={{.Commit}}
+      - -X main.Date={{.Date}}
+
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
   # Plugin: keylightd-tray (Go)
   - id: tinct-plugin-keylightd-tray
     main: .
@@ -740,6 +771,31 @@ archives:
       - src: LICENSE
         dst: LICENSE
 
+  - id: tinct-plugin-pi-archive
+    ids:
+      - tinct-plugin-pi
+    name_template: >-
+      tinct-plugin-pi_
+      {{- .Version }}_
+      {{- title .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else if eq .Arch "386" }}i386
+      {{- else }}{{ .Arch }}{{ end }}
+      {{- if .Arm }}v{{ .Arm }}{{ end }}
+
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+    files:
+      - src: contrib/plugins/output/pi/README.md
+        dst: README.md
+      - src: contrib/plugins/output/pi/templates/*.tmpl
+        dst: templates/
+      - src: LICENSE
+        dst: LICENSE
+
   - id: tinct-plugin-keylightd-tray-archive
     ids:
       - tinct-plugin-keylightd-tray
@@ -1024,6 +1080,7 @@ release:
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-dunstify_{{.Version}}_Linux_x86_64.tar.gz:dunstify
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-zed_{{.Version}}_Linux_x86_64.tar.gz:zed
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-opencode_{{.Version}}_Linux_x86_64.tar.gz:opencode
+    tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-pi_{{.Version}}_Linux_x86_64.tar.gz:pi
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-keylightd-tray_{{.Version}}_Linux_x86_64.tar.gz:keylightd-tray
     ```
 
@@ -1035,6 +1092,7 @@ release:
     tinct plugins add ./dunstify
     tinct plugins add ./zed
     tinct plugins add ./opencode
+    tinct plugins add ./tinct-plugin-pi
     tinct plugins add ./keylightd-tray
     ```
 

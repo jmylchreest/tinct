@@ -50,6 +50,7 @@ func (p *Plugin) Configure(req tinctplugin.ConfigureRequest) error {
 
 // Generate creates a Zed theme JSON file from the palette data.
 func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+	palette = palette.WithDefaultTheme(colour.ThemeLight)
 	// Load and parse template once
 	tmpl, err := p.loadTemplate(palette.Verbose)
 	if err != nil {
@@ -57,7 +58,10 @@ func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (m
 	}
 
 	// Generate theme data for primary palette
-	primaryThemeData := convertPaletteDataToThemeData(palette)
+	primaryThemeData, err := palette.ThemeData()
+	if err != nil {
+		return nil, err
+	}
 	primaryThemeObj, err := p.executeTemplate(tmpl, primaryThemeData)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate primary theme: %w", err)
@@ -76,7 +80,10 @@ func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (m
 			ThemeType:  palette.AlternateTheme.ThemeType,
 			Verbose:    palette.Verbose,
 		}
-		alternateThemeData := convertPaletteDataToThemeData(alternatePaletteData)
+		alternateThemeData, err := alternatePaletteData.ThemeData()
+		if err != nil {
+			return nil, err
+		}
 		alternateThemeObj, err := p.executeTemplate(tmpl, alternateThemeData)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate alternate theme: %w", err)
@@ -270,44 +277,5 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Description: "Output directory for Zed theme files (default: auto-detects standard and Flatpak installations)",
 			Required:    false,
 		},
-	}
-}
-
-// convertPaletteDataToThemeData converts the protocol PaletteData to colour.ThemeData.
-func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.ThemeData {
-	// Build color map and indexed array.
-	colors := make(map[colour.Role]colour.ColorValue)
-	indexed := make([]colour.ColorValue, 0, len(palette.AllColours))
-
-	for roleName, cc := range palette.Colours {
-		role := colour.Role(roleName)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		cv := colour.NewColorValue(rgba, role, cc.Index)
-		colors[role] = cv
-	}
-
-	for _, cc := range palette.AllColours {
-		role := colour.Role(cc.Role)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		cv := colour.NewColorValue(rgba, role, cc.Index)
-		indexed = append(indexed, cv)
-	}
-
-	// Determine theme type.
-	var themeType colour.ThemeType
-	if palette.ThemeType == "dark" {
-		themeType = colour.ThemeDark
-	} else {
-		themeType = colour.ThemeLight
-	}
-
-	// Create palette helper.
-	helper := colour.NewPaletteHelper(themeType, colors, indexed)
-
-	// Wrap in ThemeData.
-	return &colour.ThemeData{
-		PaletteHelper: helper,
-		WallpaperPath: "",
-		ThemeName:     "Tinct",
 	}
 }

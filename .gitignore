@@ -20,6 +20,7 @@ contrib/plugins/output/dunstify/dunstify
 contrib/plugins/output/keylightd-tray/keylightd-tray
 contrib/plugins/output/noctalia/noctalia
 contrib/plugins/output/opencode/opencode
+contrib/plugins/output/pi/pi
 contrib/plugins/output/ptyxis/ptyxis
 contrib/plugins/output/spicetify/spicetify
 contrib/plugins/output/templater/templater

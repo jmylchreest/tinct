@@ -34,12 +34,16 @@ type Plugin struct {
 
 // Generate creates a Spicetify color.ini file from the palette data.
 func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+	palette = palette.WithDefaultTheme(colour.ThemeLight)
 	tmpl, err := p.loadTemplate(palette.Verbose)
 	if err != nil {
 		return nil, err
 	}
 
-	themeData := convertPaletteDataToThemeData(palette)
+	themeData, err := palette.ThemeData()
+	if err != nil {
+		return nil, err
+	}
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, themeData); err != nil {
@@ -181,41 +185,6 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Description: "Output directory for Spicetify theme files (must be a directory under spicetify's Themes/)",
 			Required:    false,
 		},
-	}
-}
-
-// convertPaletteDataToThemeData converts the protocol PaletteData to colour.ThemeData.
-func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.ThemeData {
-	colors := make(map[colour.Role]colour.ColorValue)
-	indexed := make([]colour.ColorValue, 0, len(palette.AllColours))
-
-	for roleName, cc := range palette.Colours {
-		role := colour.Role(roleName)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		cv := colour.NewColorValue(rgba, role, cc.Index)
-		colors[role] = cv
-	}
-
-	for _, cc := range palette.AllColours {
-		role := colour.Role(cc.Role)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		cv := colour.NewColorValue(rgba, role, cc.Index)
-		indexed = append(indexed, cv)
-	}
-
-	var themeType colour.ThemeType
-	if palette.ThemeType == "dark" {
-		themeType = colour.ThemeDark
-	} else {
-		themeType = colour.ThemeLight
-	}
-
-	helper := colour.NewPaletteHelper(themeType, colors, indexed)
-
-	return &colour.ThemeData{
-		PaletteHelper: helper,
-		WallpaperPath: "",
-		ThemeName:     "Tinct",
 	}
 }
 

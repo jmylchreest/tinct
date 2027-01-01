@@ -142,6 +142,7 @@ func flagString(raw any) (string, error) {
 // roles onto OpenCode tokens, and both the V2 and the Desktop theme are derived
 // from its output, so a custom template override carries over to every format.
 func (p *Plugin) Generate(ctx context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+	palette = palette.WithDefaultTheme(colour.ThemeLight)
 	// Load and parse template.
 	tmpl, err := p.loadTemplate(palette.Verbose)
 	if err != nil {
@@ -274,7 +275,11 @@ func (p *Plugin) noteLeftoverFiles(verbose bool, written map[string][]byte) {
 // renderTheme executes the V1 template for one palette.
 func renderTheme(tmpl *template.Template, palette tinctplugin.PaletteData) ([]byte, error) {
 	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, convertPaletteDataToThemeData(palette)); err != nil {
+	theme, err := palette.ThemeData()
+	if err != nil {
+		return nil, fmt.Errorf("resolve theme: %w", err)
+	}
+	if err := tmpl.Execute(&buf, theme); err != nil {
 		return nil, fmt.Errorf("failed to execute template: %w", err)
 	}
 	return buf.Bytes(), nil
@@ -503,44 +508,5 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Required:    false,
 		},
 		{Name: "reload", Type: "bool", Default: "true", Description: "Refresh listening OpenCode terminals on Linux after writing the theme"},
-	}
-}
-
-// convertPaletteDataToThemeData converts the protocol PaletteData to colour.ThemeData.
-func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.ThemeData {
-	// Build color map and indexed array.
-	colors := make(map[colour.Role]colour.ColorValue)
-	indexed := make([]colour.ColorValue, 0, len(palette.AllColours))
-
-	for roleName, cc := range palette.Colours {
-		role := colour.Role(roleName)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		cv := colour.NewColorValue(rgba, role, cc.Index)
-		colors[role] = cv
-	}
-
-	for _, cc := range palette.AllColours {
-		role := colour.Role(cc.Role)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		cv := colour.NewColorValue(rgba, role, cc.Index)
-		indexed = append(indexed, cv)
-	}
-
-	// Determine theme type.
-	var themeType colour.ThemeType
-	if palette.ThemeType == "dark" {
-		themeType = colour.ThemeDark
-	} else {
-		themeType = colour.ThemeLight
-	}
-
-	// Create palette helper.
-	helper := colour.NewPaletteHelper(themeType, colors, indexed)
-
-	// Wrap in ThemeData.
-	return &colour.ThemeData{
-		PaletteHelper: helper,
-		WallpaperPath: "",
-		ThemeName:     "Tinct",
 	}
 }

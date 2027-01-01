@@ -312,6 +312,13 @@ type OutputPlugin interface {
 }
 ```
 
+For Go templates, call `palette.ThemeData()` to convert the primary palette.
+It returns an error unless the theme type is `dark` or `light`. Call
+`palette.WithDefaultTheme(colour.ThemeLight).ThemeData()` when the plugin should render a light theme
+for an empty, automatic or unrecognised type. The fallback uses the SDK’s
+`colour.ThemeType` and leaves the original palette untouched. Both preserve named colours
+and palette indices.
+
 Input plugins implement:
 
 ```go

@@ -77,8 +77,12 @@ func (p *Plugin) resolveThemesDir() string {
 // by adding `import "../_palettes/tinct.kdl"` to their scene.kdl —
 // tinct overwrites the palette in place and awob-daemon hot-reloads.
 func (p *Plugin) Generate(_ context.Context, palette tinctplugin.PaletteData) (map[string][]byte, error) {
+	palette = palette.WithDefaultTheme(colour.ThemeLight)
 	themesDir := p.resolveThemesDir()
-	themeData := convertPaletteDataToThemeData(palette)
+	themeData, err := palette.ThemeData()
+	if err != nil {
+		return nil, err
+	}
 
 	if err := os.MkdirAll(filepath.Join(themesDir, palettesDirName), 0o750); err != nil {
 		return nil, fmt.Errorf("failed to create palettes dir: %w", err)
@@ -294,37 +298,6 @@ func (p *Plugin) GetFlagHelp() []tinctplugin.FlagHelp {
 			Description: "awob themes directory (default: ~/.config/awob/themes)",
 			Required:    false,
 		},
-	}
-}
-
-// convertPaletteDataToThemeData converts the protocol PaletteData to colour.ThemeData.
-func convertPaletteDataToThemeData(palette tinctplugin.PaletteData) *colour.ThemeData {
-	colors := make(map[colour.Role]colour.ColorValue)
-	indexed := make([]colour.ColorValue, 0, len(palette.AllColours))
-
-	for roleName, cc := range palette.Colours {
-		role := colour.Role(roleName)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		colors[role] = colour.NewColorValue(rgba, role, cc.Index)
-	}
-	for _, cc := range palette.AllColours {
-		role := colour.Role(cc.Role)
-		rgba := colour.RGBA{R: cc.RGB.R, G: cc.RGB.G, B: cc.RGB.B, A: 255}
-		indexed = append(indexed, colour.NewColorValue(rgba, role, cc.Index))
-	}
-
-	var themeType colour.ThemeType
-	if palette.ThemeType == "dark" {
-		themeType = colour.ThemeDark
-	} else {
-		themeType = colour.ThemeLight
-	}
-
-	helper := colour.NewPaletteHelper(themeType, colors, indexed)
-	return &colour.ThemeData{
-		PaletteHelper: helper,
-		WallpaperPath: "",
-		ThemeName:     "Tinct",
 	}
 }
 

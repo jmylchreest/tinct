@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
 
 ## [Unreleased]
+### Added
+
+- The external `pi` plugin generates a user theme for the Pi coding agent and its HTML exports. Pi reloads the selected theme when the palette changes.
 
 ## [0.6.4]
 *2026-12-31*
