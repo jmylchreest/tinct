@@ -163,6 +163,22 @@ updates:
           - patch
 
   - package-ecosystem: gomod
+    directory: "/contrib/plugins/output/pi"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      pi-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: gomod
     directory: "/contrib/plugins/output/ptyxis"
     schedule:
       interval: weekly

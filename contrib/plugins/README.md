@@ -233,6 +233,8 @@ All Go-based plugins in this directory use the go-plugin protocol:
   - Reproducible via seed
   - Process reuse for performance
 
+- **[`output/pi/`](output/pi/README.md)** generates Pi user themes and HTML export colours.
+
 - **`output/wob/`** - Wayland Overlay Bar theme generator
   - Generates wob INI themes
   - Includes wrapper for starting/controlling wob

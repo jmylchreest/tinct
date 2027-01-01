@@ -77,6 +77,7 @@ Output plugins generate configuration files for applications and devices.
 | [helix](./editors/helix.md) | TOML theme for Helix, the modal post-modern text editor written in Rust. |
 | [claude-code](./editors/claude-code.md) | Generate a custom theme for Claude Code using the active Tinct palette. |
 | [opencode](./editors/opencode.md) | Complete theme file for OpenCode, the AI-assisted coding agent. |
+| [pi](./editors/pi.md) | Generate a user theme for the Pi coding agent and its HTML exports. |
 | [zed](./editors/zed.md) | Complete theme file for the Zed editor — a fast Rust-based collaborative code editor. |
 
 ## Special Purpose
