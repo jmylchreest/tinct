@@ -75,6 +75,7 @@ Output plugins generate configuration files for applications and devices.
 | [neovim](./editors/neovim.md) | Lua colorscheme for Neovim, plus a matching lualine status-line theme. |
 | [zellij](./editors/zellij.md) | KDL-format theme file for Zellij, the Rust terminal workspace. |
 | [helix](./editors/helix.md) | TOML theme for Helix, the modal post-modern text editor written in Rust. |
+| [claude-code](./editors/claude-code.md) | Generate a custom theme for Claude Code using the active Tinct palette. |
 | [opencode](./editors/opencode.md) | Complete theme file for OpenCode, the AI-assisted coding agent. |
 | [pi](./editors/pi.md) | Generate a user theme for the Pi coding agent and its HTML exports. |
 | [zed](./editors/zed.md) | Complete theme file for the Zed editor — a fast Rust-based collaborative code editor. |

@@ -16,6 +16,7 @@ contrib/**/tinct-plugin-*
 contrib/plugins/input/paletty/paletty
 contrib/plugins/input/random/random
 contrib/plugins/output/awob/awob
+contrib/plugins/output/claude-code/claude-code
 contrib/plugins/output/dunstify/dunstify
 contrib/plugins/output/keylightd-tray/keylightd-tray
 contrib/plugins/output/noctalia/noctalia

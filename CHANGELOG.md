@@ -16,6 +16,8 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 - The external `pi` plugin generates a user theme for the Pi coding agent and its HTML exports. Pi reloads the selected theme when the palette changes.
 
+- The external `claude-code` plugin generates a live-reloading user theme with palette-based diff backgrounds for Claude Code.
+
 ## [0.6.4]
 *2026-12-31*
 

@@ -322,6 +322,37 @@ builds:
 
     mod_timestamp: "{{ .CommitTimestamp }}"
 
+  # Plugin: claude-code (Go)
+  - id: tinct-plugin-claude-code
+    main: .
+    binary: tinct-plugin-claude-code
+    dir: ./contrib/plugins/output/claude-code
+
+    goos:
+      - linux
+      - darwin
+      - freebsd
+
+    goarch:
+      - amd64
+      - arm64
+
+    # Build flags
+    env:
+      - CGO_ENABLED=0
+
+    flags:
+      - -trimpath
+      - -mod=mod
+
+    ldflags:
+      - -s -w
+      - -X main.Version={{.Version}}
+      - -X main.Commit={{.Commit}}
+      - -X main.Date={{.Date}}
+
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
   # Plugin: opencode (Go)
   - id: tinct-plugin-opencode
     main: .
@@ -746,6 +777,31 @@ archives:
       - src: LICENSE
         dst: LICENSE
 
+  - id: tinct-plugin-claude-code-archive
+    ids:
+      - tinct-plugin-claude-code
+    name_template: >-
+      tinct-plugin-claude-code_
+      {{- .Version }}_
+      {{- title .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else if eq .Arch "386" }}i386
+      {{- else }}{{ .Arch }}{{ end }}
+      {{- if .Arm }}v{{ .Arm }}{{ end }}
+
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+    files:
+      - src: contrib/plugins/output/claude-code/README.md
+        dst: README.md
+      - src: contrib/plugins/output/claude-code/templates/*.tmpl
+        dst: templates/
+      - src: LICENSE
+        dst: LICENSE
+
   - id: tinct-plugin-opencode-archive
     ids:
       - tinct-plugin-opencode
@@ -1079,6 +1135,7 @@ release:
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-templater_{{.Version}}_Linux_x86_64.tar.gz:templater
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-dunstify_{{.Version}}_Linux_x86_64.tar.gz:dunstify
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-zed_{{.Version}}_Linux_x86_64.tar.gz:zed
+    tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-claude-code_{{.Version}}_Linux_x86_64.tar.gz:claude-code
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-opencode_{{.Version}}_Linux_x86_64.tar.gz:opencode
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-pi_{{.Version}}_Linux_x86_64.tar.gz:pi
     tinct plugins add https://github.com/jmylchreest/tinct/releases/download/{{.Tag}}/tinct-plugin-keylightd-tray_{{.Version}}_Linux_x86_64.tar.gz:keylightd-tray
@@ -1091,6 +1148,7 @@ release:
     tinct plugins add ./templater
     tinct plugins add ./dunstify
     tinct plugins add ./zed
+    tinct plugins add ./tinct-plugin-claude-code
     tinct plugins add ./opencode
     tinct plugins add ./tinct-plugin-pi
     tinct plugins add ./keylightd-tray

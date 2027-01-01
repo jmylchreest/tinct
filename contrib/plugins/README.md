@@ -240,6 +240,8 @@ All Go-based plugins in this directory use the go-plugin protocol:
   - Includes wrapper for starting/controlling wob
   - Proper directory structure with plugin interface
 
+- **[`output/claude-code/`](output/claude-code/README.md)** generates Claude Code user themes with palette-based diff backgrounds.
+
 - **`output/templater/`** - Template-based configuration file generator
   - Go templates for custom config files
   - YAML configuration
