@@ -61,7 +61,8 @@ func serve(path string, in io.Reader, out io.Writer) error {
 // Forward only the locally generated keys. Never pass through image URLs or
 // arbitrary native messages from a modified file.
 func readTheme(path string) []byte {
-	f, err := os.Open(path)
+	// Keep symlinks inside the palette directory, even when the file is replaced.
+	f, err := os.OpenInRoot(filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		return nil
 	}

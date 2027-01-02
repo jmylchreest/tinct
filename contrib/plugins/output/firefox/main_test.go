@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -116,5 +117,127 @@ func TestLiveTheme(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("host did not exit on EOF")
+	}
+}
+
+func TestPluginDiscovery(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", home)
+	p := firefox{}
+	if skip, reason, err := p.PreExecute(t.Context()); err != nil || !skip || reason == "" {
+		t.Fatalf("missing Firefox: %v %q %v", skip, reason, err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "firefox"), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if skip, _, err := p.PreExecute(t.Context()); err != nil || skip {
+		t.Fatalf("executable: skip=%v err=%v", skip, err)
+	}
+	t.Setenv("PATH", "")
+	for _, dir := range []string{".mozilla/firefox", "Library/Application Support/Firefox"} {
+		if err := os.MkdirAll(filepath.Join(home, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if skip, _, err := p.PreExecute(t.Context()); err != nil || skip {
+		t.Fatalf("profile: skip=%v err=%v", skip, err)
+	}
+	if len(p.GetFlagHelp()) != 0 || p.PostExecute(t.Context(), nil) != nil {
+		t.Fatal("Firefox requires no flags or post-execution setup")
+	}
+	var buf bytes.Buffer
+	if err := run([]string{"--plugin-info"}, nil, &buf); err != nil {
+		t.Fatal(err)
+	}
+	var info sdk.PluginInfo
+	if err := json.Unmarshal(buf.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	if info.Name != "firefox" || info.Type != "output" || info.Metadata == nil || len(info.Metadata.ResolvedOutputDirs) != 2 || info.Metadata.Reload.Method != "watch" {
+		t.Fatalf("metadata: %+v", info)
+	}
+	buf.Reset()
+	if err := run([]string{"--version"}, nil, &buf); err != nil || !bytes.Contains(buf.Bytes(), []byte(Version)) {
+		t.Fatalf("version: %s %v", buf.String(), err)
+	}
+	if _, err := p.Generate(t.Context(), sdk.PaletteData{}); err == nil {
+		t.Fatal("accepted incomplete palette")
+	}
+}
+
+func TestHostAccess(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path, dark := generate(t, "dark")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	external := filepath.Join(home, "other.json")
+	if err := os.WriteFile(external, dark, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(external, path); err != nil {
+		t.Fatal(err)
+	}
+	if readTheme(path) != nil {
+		t.Fatal("followed symlink outside theme directory")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range [][]byte{
+		bytes.ReplaceAll(dark, []byte("#112233"), []byte("invalid")),
+		bytes.ReplaceAll(dark, []byte(`"dark"`), []byte(`"auto"`)),
+	} {
+		if err := os.WriteFile(path, invalid, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if readTheme(path) != nil {
+			t.Fatal("accepted invalid theme")
+		}
+	}
+	if err := os.WriteFile(path, dark, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{manifestFile}, {manifestFile, "other@example.org"}} {
+		if err := run(args, bytes.NewReader(nil), io.Discard); err == nil {
+			t.Fatal("accepted unknown caller")
+		}
+	}
+	var out bytes.Buffer
+	if err := run([]string{manifestFile, addonID}, bytes.NewReader(nil), &out); err != nil || out.Len() <= 4 {
+		t.Fatalf("native startup: %v (%d bytes)", err, out.Len())
+	}
+	t.Setenv("HOME", "")
+	t.Setenv("PATH", "")
+	if err := run([]string{manifestFile, addonID}, bytes.NewReader(nil), io.Discard); err == nil {
+		t.Fatal("accepted missing home directory")
+	}
+	if _, err := (firefox{}).Generate(t.Context(), sdk.PaletteData{}); err == nil {
+		t.Fatal("generated without a home directory")
+	}
+	if _, _, err := (firefox{}).PreExecute(t.Context()); err == nil {
+		t.Fatal("no home or executable")
+	}
+}
+
+func TestHostErrors(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	path, raw := generate(t, "light")
+	if err := serve(path, bytes.NewReader(nil), io.Discard); err == nil {
+		t.Fatal("missing watch directory")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	if err := serve(path, bytes.NewReader(nil), writer); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("closed output: %v", err)
 	}
 }

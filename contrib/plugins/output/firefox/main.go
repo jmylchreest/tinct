@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,32 +30,33 @@ const (
 )
 
 func main() {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, in io.Reader, out io.Writer) error {
 	p := firefox{}
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
+	if len(args) > 0 {
+		switch args[0] {
 		case "--plugin-info":
-			if err := json.NewEncoder(os.Stdout).Encode(p.GetMetadata()); err != nil {
-				fail(err)
-			}
-			return
+			return json.NewEncoder(out).Encode(p.GetMetadata())
 		case "--version", "-v":
-			fmt.Printf("tinct-plugin-firefox %s\nCommit: %s\nBuilt: %s\n", Version, Commit, Date)
-			return
+			_, err := fmt.Fprintf(out, "tinct-plugin-firefox %s\nCommit: %s\nBuilt: %s\n", Version, Commit, Date)
+			return err
 		}
 		// Firefox supplies the native manifest path and the calling extension ID.
-		if filepath.Base(os.Args[1]) == manifestFile {
-			if len(os.Args) < 3 || os.Args[2] != addonID {
-				fail(fmt.Errorf("unexpected extension ID"))
+		if filepath.Base(args[0]) == manifestFile {
+			if len(args) < 2 || args[1] != addonID {
+				return fmt.Errorf("unexpected extension ID")
 			}
 			home, err := os.UserHomeDir()
 			if err != nil {
-				fail(err)
+				return err
 			}
 			root, _ := paths()
-			if err := serve(filepath.Join(home, root, themeFile), os.Stdin, os.Stdout); err != nil {
-				fail(err)
-			}
-			return
+			return serve(filepath.Join(home, root, themeFile), in, out)
 		}
 	}
 	sdk.Serve(&plugin.ServeConfig{
@@ -62,9 +64,8 @@ func main() {
 		Plugins:         map[string]plugin.Plugin{"output": &sdk.OutputPluginRPC{Impl: p}},
 		Logger:          hclog.New(&hclog.LoggerOptions{Level: hclog.Error, Output: os.Stderr}),
 	})
+	return nil
 }
-
-func fail(err error) { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 
 type firefox struct{}
 
