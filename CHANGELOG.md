@@ -13,6 +13,10 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+### Changed
+
+- The documentation site and Firefox extension now use the same Prism Drop icon.
+
 ## [0.6.6]
 *2027-01-02*
 
