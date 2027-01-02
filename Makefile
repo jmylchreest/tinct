@@ -1,7 +1,8 @@
-.PHONY: bump-patch bump-minor bump-major bump help get-version get-latest-release check-readmes
+.PHONY: release-firefox bump-patch bump-minor bump-major bump help get-version get-latest-release check-readmes
 
 help:
 	@echo "Usage:"
+	@echo "  make release-firefox    - Commit and tag an add-on revision (optional public NOTES)"
 	@echo "  make bump               - Bump patch version (e.g., 1.0.0 -> 1.0.1)"
 	@echo "  make bump-patch         - Bump patch version (e.g., 1.0.0 -> 1.0.1)"
 	@echo "  make bump-minor         - Bump minor version (e.g., 0.0.22 -> 0.1.0)"
@@ -51,3 +52,8 @@ bump: bump-patch
 
 bump-patch bump-minor bump-major:
 	@bash scripts/bump-release.sh $(@:bump-%=%) "$(CURRENT_VERSION)" "$(FORCE)"
+
+# Treat reviewer notes as data even if they contain Make expressions.
+release-firefox: override export NOTES := $(value NOTES)
+release-firefox:
+	@bash scripts/bump-release.sh firefox "$(CURRENT_VERSION)"

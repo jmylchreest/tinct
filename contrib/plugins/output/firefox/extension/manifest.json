@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tinct for Firefox",
-  "version": "0.1.0",
+  "version": "0.6.6",
   "description": "Match Firefox to your local Tinct palette. Requires the Firefox output plugin for Tinct.",
   "homepage_url": "https://github.com/jmylchreest/tinct",
   "browser_specific_settings": {

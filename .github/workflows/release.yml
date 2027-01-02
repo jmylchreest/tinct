@@ -271,6 +271,12 @@ jobs:
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0.24.4
 
+      # A firefox-v* tag can be closer to HEAD than the last Tinct release.
+      - name: Select the Tinct snapshot base
+        run: |
+          base=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          echo "GORELEASER_CURRENT_TAG=$base" >> "$GITHUB_ENV"
+
       - name: Run GoReleaser (snapshot)
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -444,6 +450,12 @@ jobs:
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0.24.4
 
+      - name: Select Tinct tags for the release changelog
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^)
+          echo "GORELEASER_CURRENT_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          echo "GORELEASER_PREVIOUS_TAG=$previous" >> "$GITHUB_ENV"
+
       - name: Run GoReleaser
         # GoReleaser generates and uploads SBOMs for all artifacts automatically
         uses: goreleaser/goreleaser-action@v7
@@ -533,6 +545,15 @@ jobs:
           else
             echo "PLUGIN_REPO_PAT not configured, skipping plugin repository trigger"
           fi
+
+  firefox:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/firefox.yml
+    secrets:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
 
   # Version documentation - only runs on stable releases
   version-docs:
