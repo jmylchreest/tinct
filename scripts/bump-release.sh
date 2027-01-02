@@ -12,6 +12,49 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
     exit 1
 fi
 
+if [[ -n $(git ls-files --others --exclude-standard -- "$extension") ]]; then
+    echo "Commit or remove untracked Firefox extension files before tagging." >&2
+    exit 1
+fi
+
+current=$(jq -er .version "$manifest")
+if [[ ! $current =~ ^([0-9]+\.[0-9]+\.[0-9]+)(\.([0-9]+))?$ ]]; then
+    echo "Unexpected Firefox version $current" >&2
+    exit 1
+fi
+base=${BASH_REMATCH[1]}
+revision=${BASH_REMATCH[3]:-0}
+
+# A Firefox-only release can be newer than the last Tinct tag. Use the
+# exact tagged package as the baseline so a host release cannot resubmit it.
+baseline=$previous
+if (( revision > 0 )); then
+    baseline=firefox-v$current
+    if ! git merge-base --is-ancestor "refs/tags/$baseline" HEAD; then
+        echo "Missing Firefox release $baseline in this history. Fetch tags and update your checkout." >&2
+        exit 1
+    fi
+fi
+
+if [[ $part == firefox ]]; then
+    version=$base.$((revision + 1))
+    tag=firefox-v$version
+    if git show-ref --verify --quiet "refs/tags/$tag"; then
+        echo "$tag already exists. Update your checkout before releasing." >&2
+        exit 1
+    fi
+    if (( revision >= 65535 )); then
+        echo "Firefox revision limit reached. Use a new Tinct version." >&2
+        exit 1
+    fi
+    updated=$(jq --arg version "$version" '.version = $version' "$manifest")
+    printf '%s\n' "$updated" > "$manifest"
+    git commit -m "release: prepare Firefox revision $version for Mozilla review" -- "$manifest"
+    git tag -a "$tag" -m "Firefox $version" -m "${NOTES:-}"
+    echo "Created $tag locally. Push with: git push --atomic origin HEAD:main refs/tags/$tag"
+    exit 0
+fi
+
 if [[ -z "$previous" ]]; then
     tag=v0.0.1
 else
@@ -30,12 +73,15 @@ fi
 
 # The add-on ships separately. Only its packaged files affect its version.
 changed=first
-if [[ -n "$previous" ]]; then
-    changed=$(git diff --name-only "$previous" HEAD -- "$extension")
+if [[ -n "$baseline" ]]; then
+    changed=$(git diff --name-only "$baseline" HEAD -- "$extension" LICENSE)
 fi
 if [[ -n "$changed" ]]; then
     version=${tag#v}
-    current=$(jq -er .version "$manifest")
+    if [[ $version == "$base" && $revision != 0 ]]; then
+        echo "Firefox $base is already superseded. Run make release-firefox for the pending changes first." >&2
+        exit 1
+    fi
     if [[ $current != "$version" ]]; then
         updated=$(jq --arg version "$version" '.version = $version' "$manifest")
         printf '%s\n' "$updated" > "$manifest"

@@ -1,0 +1,63 @@
+name: Firefox extension
+
+on:
+  push:
+    tags: ["firefox-v*"]
+  pull_request:
+    paths:
+      - contrib/plugins/output/firefox/extension/**
+      - LICENSE
+      - .github/workflows/firefox.yml
+      - scripts/firefox-release.sh
+  workflow_call:
+    secrets:
+      AMO_JWT_ISSUER:
+        required: true
+      AMO_JWT_SECRET:
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firefox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether this release needs an AMO submission
+        id: release
+        if: github.event_name != 'pull_request' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/firefox-release.sh
+
+      - uses: actions/setup-node@v6
+        if: steps.release.outputs.submit != 'false'
+        with:
+          node-version: 24
+
+      - name: Validate and package the extension
+        if: steps.release.outputs.submit != 'false'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
+          cp -R contrib/plugins/output/firefox/extension "$RUNNER_TEMP/addon"
+          cp LICENSE "$RUNNER_TEMP/addon/"
+          web_ext="$RUNNER_TEMP/tools/node_modules/.bin/web-ext"
+          "$web_ext" lint --source-dir "$RUNNER_TEMP/addon" --warnings-as-errors
+          "$web_ext" build --source-dir "$RUNNER_TEMP/addon" --artifacts-dir "$RUNNER_TEMP" --filename tinct-firefox.zip
+
+      - name: Submit the listed extension to Mozilla
+        if: github.event_name != 'pull_request' && steps.release.outputs.submit == 'true'
+        uses: wdzeng/firefox-addon@3184ee491b500e080885e046051366a4228c6e5d # v1.2.1
+        with:
+          addon-guid: tinct-firefox@jmylchreest.github.io
+          xpi-path: ${{ runner.temp }}/tinct-firefox.zip
+          jwt-issuer: ${{ secrets.AMO_JWT_ISSUER }}
+          jwt-secret: ${{ secrets.AMO_JWT_SECRET }}
+          approval-notes: ${{ fromJSON(steps.release.outputs.notes || '""') }}
+          license: MIT
