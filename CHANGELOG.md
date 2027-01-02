@@ -13,11 +13,19 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+## [0.6.6]
+*2027-01-02*
+
 ### Added
 
 - Use `make release-firefox` to prepare an add-on revision for Mozilla review without releasing Tinct. GitHub Actions submits the package when you push the revision tag.
 
 - The external Firefox plugin and companion extension apply Tinct colours to open Firefox windows as the palette changes. The release targets update the add-on version only when its files change.
+
+### Added
+
+- feat(release): publish independent Firefox revisions through GitHub Actions (#78) (c68222a)
+- feat(firefox): follow Tinct palettes in open browser windows (#76) (cc3aa85)
 
 ## [0.6.5]
 *2027-01-01*
