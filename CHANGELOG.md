@@ -13,6 +13,10 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ## [Unreleased]
 
+### Added
+
+- The external Firefox plugin and companion extension apply Tinct colours to open Firefox windows as the palette changes.
+
 ## [0.6.5]
 *2027-01-01*
 
