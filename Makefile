@@ -17,7 +17,7 @@ check-readmes:
 	@go run ./cmd/tinct-check-readmes builtin --root internal/plugin/output
 
 # Get the latest tag
-CURRENT_VERSION := $(shell git tag --sort=-v:refname | head -1)
+CURRENT_VERSION := $(shell git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -1)
 
 get-version:
 	@CURRENT_COMMIT=$$(git rev-parse HEAD 2>/dev/null); \
@@ -49,71 +49,5 @@ get-latest-release:
 # Default to patch if no target specified
 bump: bump-patch
 
-bump-patch:
-	@if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then \
-		echo "Error: Working directory is dirty. Commit or stash your changes first."; \
-		exit 1; \
-	fi
-	@if [ -z "$(CURRENT_VERSION)" ]; then \
-		echo "No existing tags found, creating v0.0.1"; \
-		git tag -a v0.0.1 -m "Release v0.0.1"; \
-		echo "Created tag: v0.0.1"; \
-	else \
-		CURRENT_COMMIT=$$(git rev-parse HEAD); \
-		TAG_COMMIT=$$(git rev-parse $(CURRENT_VERSION)^{commit} 2>/dev/null || echo ""); \
-		if [ "$$CURRENT_COMMIT" = "$$TAG_COMMIT" ] && [ "$(FORCE)" != "1" ]; then \
-			echo "Error: Current commit is already tagged as $(CURRENT_VERSION)"; \
-			echo "No changes since last release. Use 'make bump-patch FORCE=1' to force."; \
-			exit 1; \
-		fi; \
-		NEW_VERSION=$$(echo $(CURRENT_VERSION) | sed 's/^v//' | awk -F. '{print "v"$$1"."$$2"."$$3+1}'); \
-		echo "Bumping $(CURRENT_VERSION) -> $$NEW_VERSION"; \
-		git tag -a $$NEW_VERSION -m "Release $$NEW_VERSION"; \
-		echo "Created tag: $$NEW_VERSION"; \
-	fi
-
-bump-minor:
-	@if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then \
-		echo "Error: Working directory is dirty. Commit or stash your changes first."; \
-		exit 1; \
-	fi
-	@if [ -z "$(CURRENT_VERSION)" ]; then \
-		echo "No existing tags found, creating v0.1.0"; \
-		git tag -a v0.1.0 -m "Release v0.1.0"; \
-		echo "Created tag: v0.1.0"; \
-	else \
-		CURRENT_COMMIT=$$(git rev-parse HEAD); \
-		TAG_COMMIT=$$(git rev-parse $(CURRENT_VERSION)^{commit} 2>/dev/null || echo ""); \
-		if [ "$$CURRENT_COMMIT" = "$$TAG_COMMIT" ] && [ "$(FORCE)" != "1" ]; then \
-			echo "Error: Current commit is already tagged as $(CURRENT_VERSION)"; \
-			echo "No changes since last release. Use 'make bump-minor FORCE=1' to force."; \
-			exit 1; \
-		fi; \
-		NEW_VERSION=$$(echo $(CURRENT_VERSION) | sed 's/^v//' | awk -F. '{print "v"$$1"."$$2+1".0"}'); \
-		echo "Bumping $(CURRENT_VERSION) -> $$NEW_VERSION"; \
-		git tag -a $$NEW_VERSION -m "Release $$NEW_VERSION"; \
-		echo "Created tag: $$NEW_VERSION"; \
-	fi
-
-bump-major:
-	@if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then \
-		echo "Error: Working directory is dirty. Commit or stash your changes first."; \
-		exit 1; \
-	fi
-	@if [ -z "$(CURRENT_VERSION)" ]; then \
-		echo "No existing tags found, creating v1.0.0"; \
-		git tag -a v1.0.0 -m "Release v1.0.0"; \
-		echo "Created tag: v1.0.0"; \
-	else \
-		CURRENT_COMMIT=$$(git rev-parse HEAD); \
-		TAG_COMMIT=$$(git rev-parse $(CURRENT_VERSION)^{commit} 2>/dev/null || echo ""); \
-		if [ "$$CURRENT_COMMIT" = "$$TAG_COMMIT" ] && [ "$(FORCE)" != "1" ]; then \
-			echo "Error: Current commit is already tagged as $(CURRENT_VERSION)"; \
-			echo "No changes since last release. Use 'make bump-major FORCE=1' to force."; \
-			exit 1; \
-		fi; \
-		NEW_VERSION=$$(echo $(CURRENT_VERSION) | sed 's/^v//' | awk -F. '{print "v"$$1+1".0.0"}'); \
-		echo "Bumping $(CURRENT_VERSION) -> $$NEW_VERSION"; \
-		git tag -a $$NEW_VERSION -m "Release $$NEW_VERSION"; \
-		echo "Created tag: $$NEW_VERSION"; \
-	fi
+bump-patch bump-minor bump-major:
+	@bash scripts/bump-release.sh $(@:bump-%=%) "$(CURRENT_VERSION)" "$(FORCE)"

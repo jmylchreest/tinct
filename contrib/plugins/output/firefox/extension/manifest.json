@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Tinct for Firefox",
+  "version": "0.1.0",
+  "description": "Match Firefox to your local Tinct palette. Requires the Firefox output plugin for Tinct.",
+  "homepage_url": "https://github.com/jmylchreest/tinct",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tinct-firefox@jmylchreest.github.io",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": ["theme", "nativeMessaging", "alarms"],
+  "background": { "scripts": ["background.js"] }
+}

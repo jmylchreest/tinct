@@ -41,6 +41,7 @@ Output plugins generate configuration files for applications and devices.
 | [kde-plasma](./desktop/kde-plasma.md) | KDE Plasma .colors colour schemes for the Plasma desktop and KDE applications. |
 | [qt5](./desktop/qt5.md) | Qt5ct custom colour scheme for Qt 5 applications on non-Plasma desktops. qt5ct is Qt 5's "configuration tool" — it provides a… |
 | [qt6](./desktop/qt6.md) | Qt6ct custom colour scheme for Qt 6 applications on non-Plasma desktops. qt6ct is the Qt 6 successor to qt5ct — a QPlatformTh… |
+| [firefox](./desktop/firefox.md) | Match Firefox tabs, toolbars, menus, the sidebar and new tab page to your active Tinct palette. |
 
 ## Hyprland Ecosystem
 
