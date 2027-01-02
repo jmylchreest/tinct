@@ -1,6 +1,8 @@
 # Publishing Tinct for Firefox
 
-The extension version is independent of Tinct releases. Keep the Gecko ID stable because the native host allows only this extension. Increment the manifest version for each new upload.
+Use `make bump`, `make bump-minor` or `make bump-major` from the repository root. When the tracked contents of `extension/` have changed since the previous stable tag, the target commits the new Tinct version to the extension manifest before tagging. Push both the release commit and tag. Creating a tag directly skips this step.
+
+Only submit releases that changed the extension. For example, an add-on released with Tinct 0.6.6 stays at 0.6.6 through a host-only 0.6.7 release. If the extension changes for Tinct 0.6.8, submit version 0.6.8. Keep the Gecko ID stable because the native host allows only this extension.
 
 From this directory, use [Mozilla web-ext](https://extensionworkshop.com/documentation/develop/getting-started-with-web-ext/) to validate and package the two source files.
 

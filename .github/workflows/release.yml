@@ -61,6 +61,9 @@ jobs:
       - name: Verify dependencies
         run: go mod verify
 
+      - name: Test release tags and Firefox extension versions
+        run: bash scripts/test-bump-release.sh
+
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
 
