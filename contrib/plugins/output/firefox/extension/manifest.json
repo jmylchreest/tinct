@@ -4,6 +4,13 @@
   "version": "0.6.6",
   "description": "Match Firefox to your local Tinct palette. Requires the Firefox output plugin for Tinct.",
   "homepage_url": "https://github.com/jmylchreest/tinct",
+  "icons": {
+    "32": "icons/tinct-icon-32.png",
+    "48": "icons/tinct-icon-48.png",
+    "64": "icons/tinct-icon-64.png",
+    "96": "icons/tinct-icon-96.png",
+    "128": "icons/tinct-icon-128.png"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "tinct-firefox@jmylchreest.github.io",
